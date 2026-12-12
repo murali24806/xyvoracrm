@@ -52,5 +52,5 @@ export default async function Dashboard() {
     })
     .sort((a, b) => (rank[a.status] ?? 9) - (rank[b.status] ?? 9))
 
-  return <ClientPortal name={u.name} company={u.company} projects={projects} />
+  return <ClientPortal name={u.name} email={u.email} company={u.company} projects={projects} />
 }

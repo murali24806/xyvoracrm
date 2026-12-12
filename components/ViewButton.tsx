@@ -1,6 +1,7 @@
 'use client'
 import { useCallback, useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { useCaptureGuard } from '../lib/useCaptureGuard'
 
 function formatRemaining(ms: number) {
   const totalSec = Math.max(0, Math.ceil(ms / 1000))
@@ -19,6 +20,7 @@ export default function ViewButton({
   timerExpiresAt = null,
   timerExpired = false,
   isAdmin = false,
+  watermarkText = 'XyvorA Confidential',
 }: {
   id: string
   title?: string
@@ -29,9 +31,11 @@ export default function ViewButton({
   timerExpiresAt?: number | null
   timerExpired?: boolean
   isAdmin?: boolean
+  watermarkText?: string
 }) {
   const router = useRouter()
   const [open, setOpen] = useState(false)
+  const [shielded, setShielded] = useState(false)
   const [viewMode, setViewMode] = useState<'desktop' | 'mobile'>('desktop')
   const [deadline, setDeadline] = useState<number | null>(timerExpiresAt)
   const [remainingMs, setRemainingMs] = useState<number | null>(
@@ -52,15 +56,20 @@ export default function ViewButton({
       setDeadline(nextDeadline)
       setRemainingMs(timerMinutes * 60_000)
     }
+    setShielded(false)
     setOpen(true)
   }
 
   const handleClose = useCallback(() => {
     setOpen(false)
+    setShielded(false)
     if (!isAdmin && timerEnabled) {
       router.refresh()
     }
   }, [isAdmin, timerEnabled, router])
+
+  const triggerShield = useCallback(() => setShielded(true), [])
+  useCaptureGuard(open && !isAdmin, triggerShield)
 
   useEffect(() => {
     if (!open) return
@@ -168,8 +177,37 @@ export default function ViewButton({
                 </div>
               </div>
             ) : (
-              <div className={viewMode === 'mobile' ? 'frame-stage mobile' : 'frame-stage'}>
+              <div
+                className={viewMode === 'mobile' ? 'frame-stage mobile' : 'frame-stage'}
+                onContextMenu={e => {
+                  if (!isAdmin) e.preventDefault()
+                }}
+              >
                 <iframe src={`/view/${id}`} title={title || 'Prototype'} allowFullScreen />
+                {!isAdmin && (
+                  <div className="shield-watermark" aria-hidden="true">
+                    {Array.from({ length: 12 }).map((_, idx) => (
+                      <span key={idx}>{watermarkText}</span>
+                    ))}
+                  </div>
+                )}
+                {!isAdmin && shielded && (
+                  <div className="privacy-curtain">
+                    <div className="curtain-card">
+                      <h2>Preview Paused</h2>
+                      <p className="muted">
+                        Protected mode paused the display because window focus changed or a capture shortcut was detected.
+                      </p>
+                      <button
+                        type="button"
+                        className="btn"
+                        onClick={() => setShielded(false)}
+                      >
+                        Resume preview
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </div>

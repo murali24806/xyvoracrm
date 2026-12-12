@@ -1,6 +1,7 @@
 'use client'
 import { useMemo, useState } from 'react'
 import { logout } from '../app/actions'
+import { useCaptureGuard } from '../lib/useCaptureGuard'
 import ViewButton from './ViewButton'
 
 export type ClientProject = {
@@ -45,14 +46,18 @@ function formatDate(iso: string) {
 
 export default function ClientPortal({
   name,
+  email,
   company,
   projects,
 }: {
   name?: string
+  email?: string
   company?: string
   projects: ClientProject[]
 }) {
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>('All')
+  const watermarkText = email ? `${name ? `${name} · ` : ''}${email}` : name || 'XyvorA Confidential'
+  useCaptureGuard(true)
 
   const stats = useMemo(() => {
     const active = projects.filter(p => p.status === 'Active' || p.status === 'In review')
@@ -71,7 +76,10 @@ export default function ClientPortal({
   }, [projects, filter])
 
   return (
-    <div className="wrap">
+    <div
+      className="wrap client-protected"
+      onContextMenu={e => e.preventDefault()}
+    >
       <header className="top-header">
         <div className="row compact">
           <img src="/logo.svg" alt="XyvorA" className="logo sm" />
@@ -160,6 +168,7 @@ export default function ClientPortal({
                   <ViewButton
                     id={p.id}
                     title={p.title}
+                    watermarkText={watermarkText}
                     timerEnabled={p.timerEnabled}
                     timerMinutes={p.timerMinutes}
                     timerExpiresAt={p.timerExpiresAt}
