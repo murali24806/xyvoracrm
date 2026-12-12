@@ -32,6 +32,7 @@ export default function ViewButton({
 }) {
   const router = useRouter()
   const [open, setOpen] = useState(false)
+  const [viewMode, setViewMode] = useState<'desktop' | 'mobile'>('desktop')
   const [deadline, setDeadline] = useState<number | null>(timerExpiresAt)
   const [remainingMs, setRemainingMs] = useState<number | null>(
     timerExpiresAt ? Math.max(0, timerExpiresAt - Date.now()) : null
@@ -124,6 +125,24 @@ export default function ViewButton({
                 </span>
               </div>
               <div className="row compact">
+                {!blocked && (
+                  <div className="view-switch" role="group" aria-label="Preview size">
+                    <button
+                      type="button"
+                      className={viewMode === 'desktop' ? 'switch-btn active' : 'switch-btn'}
+                      onClick={() => setViewMode('desktop')}
+                    >
+                      Desktop
+                    </button>
+                    <button
+                      type="button"
+                      className={viewMode === 'mobile' ? 'switch-btn active' : 'switch-btn'}
+                      onClick={() => setViewMode('mobile')}
+                    >
+                      Mobile
+                    </button>
+                  </div>
+                )}
                 {!isAdmin && timerEnabled && remainingMs !== null && (
                   <span className={remainingMs <= 60_000 ? 'timer-pill warn' : 'timer-pill'}>
                     {remainingMs <= 0 ? 'Time expired' : `Time left: ${formatRemaining(remainingMs)}`}
@@ -149,7 +168,9 @@ export default function ViewButton({
                 </div>
               </div>
             ) : (
-              <iframe src={`/view/${id}`} title={title || 'Prototype'} allowFullScreen />
+              <div className={viewMode === 'mobile' ? 'frame-stage mobile' : 'frame-stage'}>
+                <iframe src={`/view/${id}`} title={title || 'Prototype'} allowFullScreen />
+              </div>
             )}
           </div>
         </div>
