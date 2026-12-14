@@ -1,6 +1,7 @@
 'use client'
 import { useActionState, useState } from 'react'
 import { login } from '../app/actions'
+import BrandLogo from './BrandLogo'
 
 export default function LoginForm() {
   const [err, act, pending] = useActionState(login, null)
@@ -9,7 +10,7 @@ export default function LoginForm() {
   return (
     <main className="center">
       <div className="login-brand">
-        <img src="/logo.svg" alt="XyvorA" className="logo" />
+        <BrandLogo />
         <p className="muted">Secure Freelance Client Portal</p>
       </div>
       <form action={act} className="card login">

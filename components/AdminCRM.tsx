@@ -13,6 +13,7 @@ import {
   updateProject,
   type ActionState,
 } from '../app/actions'
+import BrandLogo from './BrandLogo'
 import ViewButton from './ViewButton'
 
 export type CRMClient = {
@@ -580,7 +581,7 @@ export default function AdminCRM({
     <div className="wrap">
       <header className="top-header">
         <div className="row compact">
-          <img src="/logo.svg" alt="XyvorA" className="logo sm" />
+          <BrandLogo size="sm" />
           <span className="pill">Admin CRM</span>
         </div>
         <div className="row compact">

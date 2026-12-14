@@ -4,6 +4,10 @@ import './globals.css'
 export const metadata = {
   title: 'XyvorA Client Portal',
   robots: 'noindex,nofollow',
+  icons: {
+    icon: '/logo.png',
+    apple: '/logo.png',
+  },
 }
 
 export const viewport: Viewport = {

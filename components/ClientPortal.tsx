@@ -2,6 +2,7 @@
 import { useMemo, useState } from 'react'
 import { logout } from '../app/actions'
 import { useCaptureGuard } from '../lib/useCaptureGuard'
+import BrandLogo from './BrandLogo'
 import ViewButton from './ViewButton'
 
 export type ClientProject = {
@@ -82,7 +83,7 @@ export default function ClientPortal({
     >
       <header className="top-header">
         <div className="row compact">
-          <img src="/logo.svg" alt="XyvorA" className="logo sm" />
+          <BrandLogo size="sm" />
           {company && <span className="tag">{company}</span>}
         </div>
         <form action={logout}>

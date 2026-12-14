@@ -89,6 +89,38 @@ code {
   height: 30px;
 }
 
+.brand-lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.brand-mark {
+  height: 50px;
+  width: auto;
+  display: block;
+}
+
+.brand-wordmark {
+  font-size: 1.9rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  color: #1e3a5f;
+}
+
+.brand-lockup.sm {
+  gap: 0.45rem;
+}
+
+.brand-lockup.sm .brand-mark {
+  height: 28px;
+}
+
+.brand-lockup.sm .brand-wordmark {
+  font-size: 1.15rem;
+}
+
 .wrap {
   max-width: 1120px;
   margin: 0 auto;
@@ -914,6 +946,14 @@ button:focus-visible {
 
   .logo.sm {
     height: 26px;
+  }
+
+  .brand-lockup.sm .brand-mark {
+    height: 24px;
+  }
+
+  .brand-lockup.sm .brand-wordmark {
+    font-size: 1.05rem;
   }
 
   .login {

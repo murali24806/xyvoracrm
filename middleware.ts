@@ -8,4 +8,4 @@ export async function middleware(req: NextRequest) {
   await s.auth.getUser()
   return res
 }
-export const config = { matcher: ['/((?!_next|logo.svg|favicon.ico).*)'] }
+export const config = { matcher: ['/((?!_next|logo.svg|logo.png|favicon.ico).*)'] }
