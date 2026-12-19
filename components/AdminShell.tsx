@@ -190,14 +190,15 @@ export default function AdminShell({
 
       <div className="portal-body full admin-portal-body">
         <header className="top-header admin-header">
-          <div className="row compact">
+          <div className="row compact header-left">
             <button
               type="button"
               className="ghost sm menu-trigger"
               onClick={() => setMenuOpen(v => !v)}
               aria-label="Toggle menu"
             >
-              ☰ Menu
+              <span aria-hidden="true">☰</span>
+              <span className="menu-label"> Menu</span>
             </button>
             <button
               type="button"
@@ -226,7 +227,7 @@ export default function AdminShell({
                 setQuery(e.target.value)
                 setSearchFocused(true)
               }}
-              placeholder="Search pages, clients, leads, projects, invoices..."
+              placeholder="Search pages & content..."
               aria-label="Global search"
             />
             {searchFocused && trimmedQ.length >= 1 && (
@@ -264,7 +265,7 @@ export default function AdminShell({
             )}
           </div>
 
-          <div className="row compact">
+          <div className="row compact header-actions">
             <NotificationBell />
             <button
               type="button"
@@ -275,7 +276,7 @@ export default function AdminShell({
               <span className="avatar-sm avatar-fallback">{initials}</span>
             </button>
             <form action={logout}>
-              <button className="ghost sm">Sign out</button>
+              <button className="ghost sm header-signout">Sign out</button>
             </form>
           </div>
         </header>

@@ -332,14 +332,15 @@ export default function ClientPortal({
 
       <div className="portal-body full">
         <header className="top-header">
-          <div className="row compact">
+          <div className="row compact header-left">
             <button
               type="button"
               className="ghost sm menu-trigger"
               onClick={() => setMenuOpen(v => !v)}
               aria-label="Toggle menu"
             >
-              ☰ Menu
+              <span aria-hidden="true">☰</span>
+              <span className="menu-label"> Menu</span>
             </button>
             <button
               type="button"
@@ -351,7 +352,7 @@ export default function ClientPortal({
             </button>
             {company && <span className="tag hide-sm">{company}</span>}
           </div>
-          <div className="row compact">
+          <div className="row compact header-actions">
             <button
               type="button"
               className="header-avatar-btn"
