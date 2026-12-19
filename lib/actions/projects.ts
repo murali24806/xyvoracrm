@@ -132,7 +132,7 @@ export async function deleteMilestone(milestoneId: string): Promise<{ ok: boolea
 }
 
 export async function addTask(_: ActionState, f: FormData): Promise<ActionState> {
-  const actor = await requireStaff()
+  await requireManagerOrAdmin()
   const projectId = s(f, 'project_id')
   const milestoneId = s(f, 'milestone_id') || null
   const title = s(f, 'title')
@@ -141,9 +141,6 @@ export async function addTask(_: ActionState, f: FormData): Promise<ActionState>
   const dueDate = s(f, 'due_date') || null
 
   if (!projectId || !title) return { ok: false, error: 'Task title is required.' }
-  if (!(await ensureMemberHasProject(actor.id, actor.role, projectId))) {
-    return { ok: false, error: 'Not assigned to this project.' }
-  }
 
   const { error } = await admin().from('tasks').insert({
     project_id: projectId,
@@ -157,6 +154,8 @@ export async function addTask(_: ActionState, f: FormData): Promise<ActionState>
   if (error) return { ok: false, error: error.message }
 
   revalidatePath(`/admin/projects/${projectId}`)
+  revalidatePath('/admin/my-tasks')
+  revalidatePath('/admin/calendar')
   return { ok: true, message: `Task "${title}" added.` }
 }
 
@@ -169,17 +168,72 @@ export async function updateTaskStatus(taskId: string, status: string): Promise<
 
   await db.from('tasks').update({ status }).eq('id', taskId)
   revalidatePath(`/admin/projects/${t.project_id}`)
+  revalidatePath('/admin/my-tasks')
   return { ok: true }
 }
 
 export async function deleteTask(taskId: string): Promise<{ ok: boolean }> {
-  const actor = await requireStaff()
+  await requireManagerOrAdmin()
   const db = admin()
   const { data: t } = await db.from('tasks').select('project_id').eq('id', taskId).single()
   if (!t) return { ok: false }
-  if (!(await ensureMemberHasProject(actor.id, actor.role, t.project_id))) return { ok: false }
   await db.from('tasks').delete().eq('id', taskId)
   revalidatePath(`/admin/projects/${t.project_id}`)
+  revalidatePath('/admin/my-tasks')
+  revalidatePath('/admin/calendar')
+  return { ok: true }
+}
+
+export async function addQuickTodo(_: ActionState, f: FormData): Promise<ActionState> {
+  await requireManagerOrAdmin()
+  const title = s(f, 'title')
+  const dueDate = s(f, 'due_date') || new Date().toISOString().slice(0, 10)
+  const assignedTo = s(f, 'assigned_to') || null
+  if (!title) return { ok: false, error: 'Please enter the must-do work item.' }
+
+  const { error } = await admin().from('reminders').insert({
+    title,
+    due_date: dueDate,
+    entity_type: 'todo',
+    assigned_to: assignedTo,
+    completed: false,
+  })
+  if (error) return { ok: false, error: error.message }
+
+  revalidatePath('/admin/my-tasks')
+  revalidatePath('/admin/calendar')
+  return { ok: true, message: 'Must-do item added.' }
+}
+
+export async function toggleQuickTodo(todoId: string, completed: boolean): Promise<{ ok: boolean }> {
+  const actor = await requireStaff()
+  const db = admin()
+  if (actor.role === 'member') {
+    const { data: item } = await db
+      .from('reminders')
+      .select('assigned_to')
+      .eq('id', todoId)
+      .single()
+    if (!item || (item.assigned_to && item.assigned_to !== actor.id)) {
+      return { ok: false }
+    }
+  }
+  await db
+    .from('reminders')
+    .update({
+      completed,
+      completed_at: completed ? new Date().toISOString() : null,
+    })
+    .eq('id', todoId)
+  revalidatePath('/admin/my-tasks')
+  return { ok: true }
+}
+
+export async function deleteQuickTodo(todoId: string): Promise<{ ok: boolean }> {
+  await requireManagerOrAdmin()
+  await admin().from('reminders').delete().eq('id', todoId)
+  revalidatePath('/admin/my-tasks')
+  revalidatePath('/admin/calendar')
   return { ok: true }
 }
 

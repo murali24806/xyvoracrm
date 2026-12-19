@@ -340,11 +340,15 @@ export async function sendOverdueReminder(invoiceId: string): Promise<{ ok: bool
   const actor = await requireAdmin()
   const db = admin()
   const [{ data: inv }, { data: settings }] = await Promise.all([
-    db.from('invoices').select('*,profiles(name,email)').eq('id', invoiceId).single(),
+    db.from('invoices').select('*').eq('id', invoiceId).single(),
     db.from('agency_settings').select('agency_name,upi_id,email_templates').eq('id', 1).single(),
   ])
   if (!inv) return { ok: false, error: 'Invoice not found.' }
-  const client = inv.profiles as unknown as { name?: string; email?: string } | null
+  const { data: client } = await db
+    .from('profiles')
+    .select('name,email')
+    .eq('id', inv.client_id)
+    .single()
   if (!client?.email) return { ok: false, error: 'Client email not available.' }
 
   const balance = Math.max(0, Number(inv.total) - Number(inv.amount_paid || 0))
@@ -580,5 +584,235 @@ export async function deleteRenewal(renewalId: string): Promise<{ ok: boolean }>
   await admin().from('renewals').delete().eq('id', renewalId)
   revalidatePath('/admin/renewals')
   revalidatePath('/admin')
+  return { ok: true }
+}
+
+
+export async function createProjectSplitInvoice({
+  projectId,
+  label,
+  amount,
+  gstPercent = 18,
+  discountAmount = 0,
+  dueDate,
+  milestoneId,
+  sendEmailNow = false,
+  emailTo,
+  emailSubject,
+  emailBody,
+}: {
+  projectId: string
+  label: string
+  amount: number
+  gstPercent?: number
+  discountAmount?: number
+  dueDate?: string
+  milestoneId?: string | null
+  sendEmailNow?: boolean
+  emailTo?: string
+  emailSubject?: string
+  emailBody?: string
+}): Promise<{ ok: boolean; invoiceNumber?: string; emailed?: boolean; error?: string }> {
+  const actor = await requireAdmin()
+  if (!projectId || amount <= 0) {
+    return { ok: false, error: 'Project and valid split amount are required.' }
+  }
+
+  const db = admin()
+  const [{ data: project }, { data: settings }] = await Promise.all([
+    db.from('projects').select('id,client_id,title').eq('id', projectId).single(),
+    db.from('agency_settings').select('*').eq('id', 1).single(),
+  ])
+  if (!project) return { ok: false, error: 'Project not found.' }
+
+  const { data: client } = await db
+    .from('profiles')
+    .select('name,email')
+    .eq('id', project.client_id)
+    .single()
+
+  const calc = computeTotals({
+    items: [{ description: `${project.title} — ${label}`, quantity: 1, unitPrice: amount }],
+    discountAmount: Math.max(0, Number(discountAmount) || 0),
+    gstPercent: Math.max(0, Math.min(28, Number(gstPercent))),
+  })
+  const invoiceNumber = await generateNextInvoiceNumber()
+  const finalDue = dueDate || new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10)
+  const upiLink = buildUpiPaymentLink({
+    upiId: settings?.upi_id,
+    payeeName: settings?.agency_name,
+    amount: calc.total,
+    invoiceNumber,
+  })
+
+  const { data: inv, error } = await db
+    .from('invoices')
+    .insert({
+      invoice_number: invoiceNumber,
+      client_id: project.client_id,
+      project_id: project.id,
+      milestone_id: milestoneId || null,
+      status: 'Sent',
+      issue_date: new Date().toISOString().slice(0, 10),
+      due_date: finalDue,
+      subtotal: calc.subtotal,
+      discount_amount: calc.discountAmount,
+      gst_percent: calc.gstPercent,
+      gst_amount: calc.gstAmount,
+      total: calc.total,
+      upi_link: upiLink,
+      notes: `${label} invoice for ${project.title}`,
+      created_by: actor.id,
+    })
+    .select('id')
+    .single()
+  if (error || !inv) return { ok: false, error: error?.message ?? 'Could not create split invoice.' }
+
+  await db.from('invoice_items').insert({
+    invoice_id: inv.id,
+    description: `${project.title} — ${label}`,
+    quantity: 1,
+    unit_price: amount,
+    amount,
+    position: 1,
+  })
+
+  let emailed = false
+  const recipient = (emailTo || client?.email || '').trim()
+  if (sendEmailNow && recipient) {
+    const finalSubject =
+      emailSubject?.trim() || `Invoice ${invoiceNumber}: ${label} — ${project.title}`
+    const finalBody =
+      emailBody?.trim() ||
+      `Hi ${client?.name || 'there'},\n\nPlease find your payment request for ${project.title} — ${label}.\nAmount Due (incl. ${calc.gstPercent}% GST): ${formatINR(calc.total)}\nDue Date: ${formatDate(finalDue)}${settings?.upi_id ? `\nUPI ID: ${settings.upi_id}` : ''}`
+    const res = await sendEmail({
+      to: recipient,
+      subject: finalSubject,
+      html: `<div style="font-family:Segoe UI,Arial,sans-serif;max-width:560px;padding:24px;color:#0f172a;line-height:1.6;white-space:pre-line">${finalBody}</div>`,
+      text: finalBody,
+    })
+    emailed = res.sent
+  }
+
+  await logActivity({
+    entityType: 'invoice',
+    entityId: inv.id,
+    clientId: project.client_id,
+    projectId: project.id,
+    activityType: 'invoice',
+    title: `Generated ${label} invoice ${invoiceNumber} (${formatINR(calc.total)})`,
+    actor,
+  })
+
+  revalidatePath(`/admin/projects/${projectId}`)
+  revalidatePath('/admin/projects')
+  revalidatePath('/admin/invoices')
+  revalidatePath('/dashboard')
+  return { ok: true, invoiceNumber, emailed }
+}
+
+export async function sendCustomClientEmail({
+  to,
+  subject,
+  body,
+  invoiceId,
+  projectId,
+  clientId,
+}: {
+  to: string
+  subject: string
+  body: string
+  invoiceId?: string
+  projectId?: string
+  clientId?: string
+}): Promise<{ ok: boolean; sent?: boolean; error?: string }> {
+  const actor = await requireAdmin()
+  const recipient = to.trim()
+  if (!recipient || !subject.trim() || !body.trim()) {
+    return { ok: false, error: 'Recipient email, subject, and message are required.' }
+  }
+
+  const baseUrl =
+    process.env.NEXT_PUBLIC_SITE_URL?.trim().replace(/\/$/, '') ||
+    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'http://localhost:3000')
+  const billUrl = invoiceId ? `${baseUrl}/invoice/${invoiceId}` : ''
+
+  const res = await sendEmail({
+    to: recipient,
+    subject: subject.trim(),
+    html: `<div style="background:#f1f5fa;padding:24px;font-family:Segoe UI,Arial,sans-serif">
+      <div style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #d7e2ef;border-radius:14px;overflow:hidden">
+        <div style="background:linear-gradient(135deg,#1e3a5f 0%,#305e8c 70%,#466e97 100%);padding:20px 24px;color:#ffffff">
+          <strong style="font-size:20px;letter-spacing:-0.02em">XyvorA</strong>
+          <div style="font-size:12px;opacity:0.85;margin-top:2px">Billing &amp; Client Portal</div>
+        </div>
+        <div style="padding:24px;color:#0f2137;line-height:1.6;white-space:pre-line">${body.trim()}</div>
+        ${billUrl ? `<div style="padding:0 24px 24px"><a href="${billUrl}" style="display:inline-block;background:#1e3a5f;color:#ffffff;padding:11px 20px;border-radius:8px;text-decoration:none;font-weight:600">View Branded Invoice Bill</a></div>` : ''}
+      </div>
+    </div>`,
+    text: `${body.trim()}${billUrl ? `\n\nView Invoice Bill: ${billUrl}` : ''}`,
+  })
+
+  if (res.sent && invoiceId) {
+    await admin()
+      .from('invoices')
+      .update({ last_reminder_at: new Date().toISOString() })
+      .eq('id', invoiceId)
+  }
+
+  await logActivity({
+    entityType: invoiceId ? 'invoice' : projectId ? 'project' : 'client',
+    entityId: invoiceId || projectId || clientId || null,
+    clientId: clientId || null,
+    projectId: projectId || null,
+    activityType: 'email',
+    title: res.sent ? `Sent email: ${subject.trim()}` : `Email failed: ${subject.trim()}`,
+    body: body.trim().slice(0, 200),
+    actor,
+  })
+
+  if (projectId) revalidatePath(`/admin/projects/${projectId}`)
+  revalidatePath('/admin/invoices')
+  return { ok: res.sent, sent: res.sent, error: res.sent ? undefined : res.error }
+}
+
+
+export async function deleteInvoice(invoiceId: string): Promise<{ ok: boolean; error?: string }> {
+  const actor = await requireAdmin()
+  const db = admin()
+  const { data: inv } = await db
+    .from('invoices')
+    .select('id,invoice_number,client_id,project_id')
+    .eq('id', invoiceId)
+    .single()
+  if (!inv) return { ok: false, error: 'Invoice not found.' }
+
+  const { error } = await db.from('invoices').delete().eq('id', invoiceId)
+  if (error) return { ok: false, error: error.message }
+
+  // Also remove old client-visible timeline entries for this deleted invoice
+  await db
+    .from('activities')
+    .delete()
+    .eq('entity_type', 'invoice')
+    .eq('entity_id', invoiceId)
+
+  await logActivity({
+    entityType: 'invoice',
+    entityId: invoiceId,
+    clientId: inv.client_id,
+    projectId: inv.project_id,
+    activityType: 'audit',
+    title: `Deleted invoice ${inv.invoice_number}`,
+    actor,
+  })
+
+  if (inv.project_id) {
+    revalidatePath(`/admin/projects/${inv.project_id}`)
+    revalidatePath('/admin/projects')
+  }
+  revalidatePath('/admin/invoices')
+  revalidatePath('/admin')
+  revalidatePath('/dashboard')
   return { ok: true }
 }

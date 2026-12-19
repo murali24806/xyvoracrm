@@ -44,12 +44,25 @@ export default function ClientsManager({
   const [showAdd, setShowAdd] = useState(openNewByDefault)
   const [editing, setEditing] = useState<ExtendedClient | null>(null)
   const [banner, setBanner] = useState<{ message?: string; inviteUrl?: string; emailed?: boolean } | null>(null)
+  const [password, setPassword] = useState('')
+  const [showPass, setShowPass] = useState(false)
+
+  function generatePassword() {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789!@#$'
+    let out = ''
+    for (let i = 0; i < 12; i++) {
+      out += chars[Math.floor(Math.random() * chars.length)]
+    }
+    setPassword(out)
+    setShowPass(true)
+  }
 
   const [addState, addAct, addPending] = useActionState<ActionState, FormData>(
     async (prev, fd) => {
       const res = await addClient(prev, fd)
       if (res?.ok) {
         setShowAdd(false)
+        setPassword('')
         setBanner({ message: res.message, inviteUrl: res.inviteUrl, emailed: res.emailed })
       }
       return res
@@ -108,15 +121,46 @@ export default function ClientsManager({
 
       {showAdd && (
         <form action={addAct} className="card">
-          <h2>Invite new client (passwordless magic link)</h2>
+          <h2>Add new client &amp; login credentials</h2>
           <div className="grid two tight">
             <label>
               Full name *
               <input name="name" placeholder="Riya Sharma" required />
             </label>
             <label>
-              Email *
+              Email (Login ID) *
               <input name="email" type="email" placeholder="riya@studio.in" required />
+            </label>
+            <label>
+              Login password *
+              <div className="input-group">
+                <input
+                  name="password"
+                  type={showPass ? 'text' : 'password'}
+                  value={password}
+                  onChange={e => setPassword(e.target.value)}
+                  placeholder="Min 6 characters"
+                  minLength={6}
+                  required
+                />
+                <button
+                  type="button"
+                  className="ghost sm"
+                  onClick={() => setShowPass(v => !v)}
+                >
+                  {showPass ? 'Hide' : 'Show'}
+                </button>
+                <button
+                  type="button"
+                  className="ghost sm"
+                  onClick={generatePassword}
+                >
+                  Generate
+                </button>
+              </div>
+              <small className="muted">
+                Sent to the client&apos;s email along with their one-click portal login link.
+              </small>
             </label>
             <label>
               Company
@@ -157,7 +201,7 @@ export default function ClientsManager({
           </label>
           {addState?.error && <p className="err">{addState.error}</p>}
           <button className="btn" disabled={addPending}>
-            {addPending ? 'Creating & sending invite...' : 'Create client & generate invite'}
+            {addPending ? 'Creating & sending...' : 'Create client & send credentials'}
           </button>
         </form>
       )}

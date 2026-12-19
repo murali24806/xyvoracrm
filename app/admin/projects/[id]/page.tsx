@@ -27,20 +27,28 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
 
   const [
     { data: clientProfile },
+    { data: clientDetails },
     { data: secretRow },
     { data: milestones },
     { data: tasks },
     { data: files },
     { data: comments },
     { data: staffRows },
+    { data: projectInvoices },
+    { data: settings },
   ] = await Promise.all([
-    db.from('profiles').select('name,email').eq('id', project.client_id).single(),
+    db.from('profiles').select('*').eq('id', project.client_id).single(),
+    db.from('client_details').select('phone').eq('client_id', project.client_id).single(),
     db.from('project_secrets').select('prototype_url').eq('project_id', id).single(),
     db.from('milestones').select('*').eq('project_id', id).order('position'),
     db.from('tasks').select('*').eq('project_id', id).order('created_at', { ascending: false }),
     db.from('files').select('*').eq('project_id', id).order('created_at', { ascending: false }),
     db.from('comments').select('*').eq('project_id', id).order('created_at', { ascending: false }),
     db.from('profiles').select('*').in('role', ['admin', 'manager', 'member']),
+    isAdminRole(user.role)
+      ? db.from('invoices').select('*').eq('project_id', id).order('created_at', { ascending: false })
+      : Promise.resolve({ data: [] }),
+    db.from('agency_settings').select('upi_id').eq('id', 1).single(),
   ])
 
   const staffMap = new Map((staffRows ?? []).map(s => [s.id, s.name || 'Member']))
@@ -108,6 +116,18 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
       assignedMemberIds={assignedIds}
       canManageProject={isManagerOrAdmin(user.role)}
       isAdmin={isAdminRole(user.role)}
+      clientEmail={(clientProfile?.email as string | null) ?? ''}
+      clientPhone={(clientDetails?.phone as string | null) ?? (clientProfile?.phone as string | null) ?? ''}
+      agencyUpiId={(settings?.upi_id as string | null) ?? ''}
+      projectInvoices={(projectInvoices ?? []).map(i => ({
+        id: i.id,
+        invoice_number: i.invoice_number,
+        status: i.status,
+        due_date: i.due_date,
+        total: Number(i.total ?? 0),
+        amount_paid: Number(i.amount_paid ?? 0),
+        upi_link: i.upi_link ?? '',
+      }))}
     />
   )
 }

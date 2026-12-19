@@ -1,7 +1,8 @@
 import { admin } from '../sb'
-import { daysBetween, formatDate, formatINR } from '../format'
+import { buildUpiPaymentLink, daysBetween, formatDate, formatINR } from '../format'
 import { interpolateTemplate, sendEmail } from '../integrations/resend'
 import { logActivity } from '../audit'
+import { computeTotals, generateNextInvoiceNumber } from '../invoices'
 
 export async function runDailyAutomation() {
   const db = admin()
@@ -17,7 +18,7 @@ export async function runDailyAutomation() {
   // 1. Overdue invoice check & reminders
   const { data: openInvoices } = await db
     .from('invoices')
-    .select('id,invoice_number,client_id,total,amount_paid,due_date,status,last_reminder_at,payment_link,profiles(name,email)')
+    .select('id,invoice_number,client_id,total,amount_paid,due_date,status,last_reminder_at,payment_link,profiles!client_id(name,email)')
     .in('status', ['Sent', 'Partial', 'Overdue'])
 
   for (const inv of openInvoices ?? []) {
@@ -155,5 +156,80 @@ export async function runDailyAutomation() {
     }
   }
 
-  return { markedOverdue, overdueEmailsSent, renewalEmailsSent, digestEmailsSent }
+  // 4. Recurring retainer invoices due today or earlier
+  let recurringGenerated = 0
+  const { data: recurring } = await db
+    .from('recurring_invoices')
+    .select('*,profiles!client_id(name,email)')
+    .eq('active', true)
+    .lte('next_run_date', todayStr)
+
+  for (const rec of recurring ?? []) {
+    const calc = computeTotals({
+      items: [{ description: `${rec.title} (${rec.frequency} retainer)`, quantity: 1, unitPrice: Number(rec.amount || 0) }],
+      gstPercent: Number(rec.gst_percent || 18),
+    })
+    const invoiceNumber = await generateNextInvoiceNumber()
+    const upiLink = buildUpiPaymentLink({
+      upiId: settings?.upi_id,
+      payeeName: settings?.agency_name,
+      amount: calc.total,
+      invoiceNumber,
+    })
+
+    const { data: newInv } = await db
+      .from('invoices')
+      .insert({
+        invoice_number: invoiceNumber,
+        client_id: rec.client_id,
+        project_id: rec.project_id,
+        status: 'Sent',
+        issue_date: todayStr,
+        due_date: new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10),
+        subtotal: calc.subtotal,
+        gst_percent: calc.gstPercent,
+        gst_amount: calc.gstAmount,
+        total: calc.total,
+        upi_link: upiLink,
+        notes: rec.notes || null,
+      })
+      .select('id')
+      .single()
+
+    if (newInv) {
+      recurringGenerated++
+      await db.from('invoice_items').insert({
+        invoice_id: newInv.id,
+        description: `${rec.title} (${rec.frequency} retainer)`,
+        quantity: 1,
+        unit_price: Number(rec.amount || 0),
+        amount: Number(rec.amount || 0),
+        position: 1,
+      })
+
+      const next = new Date(rec.next_run_date)
+      if (rec.frequency === 'yearly') next.setFullYear(next.getFullYear() + 1)
+      else if (rec.frequency === 'quarterly') next.setMonth(next.getMonth() + 3)
+      else next.setMonth(next.getMonth() + 1)
+
+      await db
+        .from('recurring_invoices')
+        .update({
+          next_run_date: next.toISOString().slice(0, 10),
+          last_run_at: new Date().toISOString(),
+        })
+        .eq('id', rec.id)
+
+      const client = rec.profiles as unknown as { name?: string; email?: string } | null
+      if (client?.email) {
+        await sendEmail({
+          to: client.email,
+          subject: `Retainer Invoice ${invoiceNumber} — ${rec.title}`,
+          html: `<p>Hi ${client.name || 'there'},</p><p>Your recurring invoice <strong>${invoiceNumber}</strong> for <strong>${rec.title}</strong> (${formatINR(calc.total)}) has been generated.</p>`,
+        })
+      }
+    }
+  }
+
+  return { markedOverdue, overdueEmailsSent, renewalEmailsSent, digestEmailsSent, recurringGenerated }
 }

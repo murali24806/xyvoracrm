@@ -11,7 +11,7 @@ import {
   server,
 } from '../lib/sb'
 import { parseSecret, serializeSecret } from '../lib/secrets'
-import { createInviteLink, generateMagicLoginLink } from '../lib/invites'
+import { createAccountWithCredentials, generateMagicLoginLink } from '../lib/invites'
 import { logActivity } from '../lib/audit'
 import { recalculateProjectProgressFromMilestones } from '../lib/invoices'
 import { sendEmail } from '../lib/integrations/resend'
@@ -91,6 +91,7 @@ export async function addClient(_: ActionState, f: FormData): Promise<ActionStat
   const actor = await requireManagerOrAdmin()
   const name = s(f, 'name')
   const email = s(f, 'email').toLowerCase()
+  const password = s(f, 'password')
   const company = s(f, 'company')
   const phone = s(f, 'phone')
   const gstNumber = s(f, 'gst_number')
@@ -104,11 +105,16 @@ export async function addClient(_: ActionState, f: FormData): Promise<ActionStat
   if (!name || !email) {
     return { ok: false, error: 'Client name and valid email are required.' }
   }
+  if (!password || password.length < 6) {
+    return { ok: false, error: 'Please enter a login password (at least 6 characters).' }
+  }
 
-  const invite = await createInviteLink({
+  const invite = await createAccountWithCredentials({
     email,
+    password,
     name,
     role: 'client',
+    phone,
     userMetadata: { company, phone, admin_note: adminNote },
   })
   if (!invite.ok || !invite.userId) {
@@ -156,8 +162,8 @@ export async function addClient(_: ActionState, f: FormData): Promise<ActionStat
     inviteUrl: invite.inviteUrl,
     emailed: invite.emailed,
     message: invite.emailed
-      ? `Invite email sent to ${email}.`
-      : `Client "${name}" created. Share their one-time magic invite link below.`,
+      ? `Client created & login credentials + one-click link sent to ${email}.`
+      : `Client "${name}" created with password. Email could not be sent — share their one-time link below.`,
   }
 }
 
@@ -682,4 +688,68 @@ export async function submitSupportRequest(_: ActionState, f: FormData): Promise
   revalidatePath(`/admin/clients/${user.id}`)
   revalidatePath('/admin')
   return { ok: true, message: 'Support request submitted. Our team has been notified.' }
+}
+
+export async function updateOwnProfile(_: ActionState, f: FormData): Promise<ActionState> {
+  const user = await requireUser()
+  const name = s(f, 'name')
+  const company = s(f, 'company')
+  const phone = s(f, 'phone')
+  const gstNumber = s(f, 'gst_number')
+  const website = normalizeUrl(s(f, 'website'))
+  const industry = s(f, 'industry')
+  const address = s(f, 'address')
+
+  if (!name) return { ok: false, error: 'Your full name is required.' }
+
+  const db = admin()
+  const { error: pErr } = await db.from('profiles').update({ name }).eq('id', user.id)
+  if (pErr) return { ok: false, error: pErr.message }
+
+  // Preserve existing metadata fields (like avatar_path and admin_note)
+  const { data: existingAuth } = await db.auth.admin.getUserById(user.id)
+  const prevMeta = (existingAuth?.user?.user_metadata ?? {}) as Record<string, unknown>
+
+  const { error: uErr } = await db.auth.admin.updateUserById(user.id, {
+    user_metadata: {
+      ...prevMeta,
+      name,
+      company,
+      phone,
+      gst_number: gstNumber,
+      website,
+      industry,
+      address,
+    },
+  })
+  if (uErr) return { ok: false, error: uErr.message }
+
+  // Sync to client_details table if migration has been run
+  await db
+    .from('client_details')
+    .upsert({
+      client_id: user.id,
+      company: company || null,
+      phone: phone || null,
+      gst_number: gstNumber || null,
+      website: website || null,
+      industry: industry || null,
+      address: address || null,
+      updated_at: new Date().toISOString(),
+    })
+    .then(() => undefined, () => undefined)
+
+  await logActivity({
+    entityType: 'client',
+    entityId: user.id,
+    clientId: user.id,
+    activityType: 'note',
+    title: `${name} updated their profile details`,
+    actor: user,
+  })
+
+  revalidatePath('/dashboard')
+  revalidatePath(`/admin/clients/${user.id}`)
+  revalidatePath('/admin/clients')
+  return { ok: true, message: 'Your profile has been saved.' }
 }

@@ -1,6 +1,6 @@
 'use client'
 
-import { useActionState, useState } from 'react'
+import { useActionState, useEffect, useState } from 'react'
 import { login, requestMagicLink, type ActionState } from '../../app/actions'
 import BrandLogo from '../BrandLogo'
 import { GrainGradient } from './grain-gradient'
@@ -13,6 +13,21 @@ export default function AuthSectionOne() {
     null
   )
   const [showPass, setShowPass] = useState(false)
+  const [linkError, setLinkError] = useState<string | null>(null)
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const queryErr = params.get('error')
+    if (queryErr) {
+      setLinkError(queryErr)
+      return
+    }
+    if (window.location.hash.includes('error_description=')) {
+      const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''))
+      const desc = hashParams.get('error_description')
+      if (desc) setLinkError(desc.replace(/\+/g, ' '))
+    }
+  }, [])
 
   return (
     <section className="auth-shell">
@@ -30,6 +45,12 @@ export default function AuthSectionOne() {
                 Access your XyvorA client portal, prototypes, milestones &amp; invoices.
               </p>
             </div>
+
+            {linkError && (
+              <div className="alert warn-alert" role="alert">
+                {linkError}
+              </div>
+            )}
 
             <div className="view-switch auth-mode-switch">
               <button

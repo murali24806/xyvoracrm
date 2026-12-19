@@ -12,7 +12,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const { id } = await params
   const db = admin()
   const [{ data: inv }, { data: items }, { data: settings }] = await Promise.all([
-    db.from('invoices').select('*,profiles(name,email)').eq('id', id).single(),
+    db.from('invoices').select('*').eq('id', id).single(),
     db.from('invoice_items').select('*').eq('invoice_id', id).order('position'),
     db.from('agency_settings').select('*').eq('id', 1).single(),
   ])
@@ -22,13 +22,14 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   }
 
-  const { data: details } = await db
-    .from('client_details')
-    .select('company,gst_number,address')
-    .eq('client_id', inv.client_id)
-    .single()
-
-  const clientProfile = inv.profiles as unknown as { name?: string; email?: string } | null
+  const [{ data: clientProfile }, { data: details }] = await Promise.all([
+    db.from('profiles').select('name,email').eq('id', inv.client_id).single(),
+    db
+      .from('client_details')
+      .select('company,gst_number,address')
+      .eq('client_id', inv.client_id)
+      .single(),
+  ])
   const bankSummary = [
     settings?.bank_name,
     settings?.bank_account_number ? `A/C: ${settings.bank_account_number}` : null,

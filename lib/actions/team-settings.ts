@@ -1,7 +1,7 @@
 'use server'
 import { revalidatePath } from 'next/cache'
 import { admin, requireAdmin } from '../sb'
-import { createInviteLink } from '../invites'
+import { createTeamMemberWithCredentials } from '../invites'
 import { logActivity } from '../audit'
 import { runDailyAutomation } from '../cron/daily-runner'
 import type { ActionState } from '../../app/actions'
@@ -13,6 +13,7 @@ export async function inviteTeamMember(_: ActionState, f: FormData): Promise<Act
   const name = s(f, 'name')
   const email = s(f, 'email').toLowerCase()
   const phone = s(f, 'phone')
+  const password = s(f, 'password')
   const rawRole = s(f, 'role')
   const role: 'admin' | 'manager' | 'member' =
     rawRole === 'admin' || rawRole === 'manager' ? rawRole : 'member'
@@ -20,21 +21,24 @@ export async function inviteTeamMember(_: ActionState, f: FormData): Promise<Act
   if (!name || !email) {
     return { ok: false, error: 'Name and email are required.' }
   }
+  if (!password || password.length < 6) {
+    return { ok: false, error: 'Please enter a login password (at least 6 characters).' }
+  }
 
-  const res = await createInviteLink({
+  const res = await createTeamMemberWithCredentials({
     email,
+    password,
     name,
     role,
-    userMetadata: { phone },
+    phone,
   })
   if (!res.ok || !res.userId) return { ok: false, error: res.error ?? 'Failed to invite team member.' }
 
-  await admin().from('profiles').update({ phone: phone || null }).eq('id', res.userId)
   await logActivity({
     entityType: 'team',
     entityId: res.userId,
     activityType: 'audit',
-    title: `Invited team member ${name} (${role})`,
+    title: `Created team member ${name} (${role}) with credentials`,
     actor,
   })
 
@@ -44,8 +48,8 @@ export async function inviteTeamMember(_: ActionState, f: FormData): Promise<Act
     inviteUrl: res.inviteUrl,
     emailed: res.emailed,
     message: res.emailed
-      ? `Invite sent to ${email} as ${role}.`
-      : `Team member "${name}" added. Copy their one-time invite link below.`,
+      ? `Account created & login credentials + one-click link sent to ${email} as ${role}.`
+      : `Team member "${name}" created with password. Email could not be sent — copy their one-time link below.`,
   }
 }
 

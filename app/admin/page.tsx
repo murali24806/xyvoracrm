@@ -36,10 +36,10 @@ export default async function AdminDashboardPage() {
       ? db.from('leads').select('id,name,company,source,stage,expected_value,next_follow_up,created_at')
       : Promise.resolve({ data: [] }),
     isAdmin
-      ? db.from('invoices').select('id,invoice_number,client_id,total,amount_paid,status,due_date')
+      ? db.from('invoices').select('id,invoice_number,client_id,project_id,total,amount_paid,status,due_date')
       : Promise.resolve({ data: [] }),
     isAdmin
-      ? db.from('payments').select('amount,payment_date')
+      ? db.from('payments').select('amount,payment_date,invoice_id')
       : Promise.resolve({ data: [] }),
     isMgr
       ? db.from('renewals').select('id,service_name,category,renewal_date,cost,status,client_id')
@@ -68,9 +68,37 @@ export default async function AdminDashboardPage() {
     .filter(p => String(p.payment_date ?? '').startsWith(monthPrefix))
     .reduce((sum, p) => sum + Number(p.amount || 0), 0)
 
-  const outstandingPayments = (invoices ?? [])
+  const totalUnpaidInvoices = (invoices ?? [])
     .filter(i => i.status !== 'Paid')
     .reduce((sum, i) => sum + Math.max(0, Number(i.total || 0) - Number(i.amount_paid || 0)), 0)
+
+  // Compute pending amount per project from project budget minus paid invoices
+  const projectBilling = visibleProjects.map(p => {
+    const budget = Number(p.budget || 0)
+    const projInvoices = (invoices ?? []).filter(i => i.project_id === p.id)
+    const billed = projInvoices.reduce((s, i) => s + Number(i.total || 0), 0)
+    const paid = projInvoices.reduce((s, i) => s + Number(i.amount_paid || 0), 0)
+    const pending = Math.max(0, Math.max(budget, billed) - paid)
+    return {
+      id: p.id,
+      title: p.title,
+      status: p.status || 'Active',
+      budget,
+      billed,
+      paid,
+      pending,
+      invoiceCount: projInvoices.length,
+    }
+  })
+
+  const totalProjectValue = projectBilling.reduce((s, p) => s + p.budget, 0)
+  const totalProjectPaid = projectBilling.reduce((s, p) => s + p.paid, 0)
+  const totalProjectPending = projectBilling.reduce((s, p) => s + p.pending, 0)
+  const standaloneInvoicePending = (invoices ?? [])
+    .filter(i => !i.project_id && i.status !== 'Paid')
+    .reduce((s, i) => s + Math.max(0, Number(i.total || 0) - Number(i.amount_paid || 0)), 0)
+
+  const outstandingPayments = Math.max(totalUnpaidInvoices, totalProjectPending + standaloneInvoicePending)
 
   const activeLeads = (leads ?? []).filter(l => l.stage !== 'won' && l.stage !== 'lost')
   const pipelineValue = activeLeads.reduce((sum, l) => sum + Number(l.expected_value || 0), 0)
@@ -131,6 +159,10 @@ export default async function AdminDashboardPage() {
   const overdueInvoices = (invoices ?? []).filter(
     i => i.status === 'Overdue' || (i.status !== 'Paid' && i.due_date && i.due_date < todayStr)
   )
+  const pendingInvoices = (invoices ?? []).filter(i => {
+    const bal = Math.max(0, Number(i.total || 0) - Number(i.amount_paid || 0))
+    return i.status !== 'Paid' && bal > 0
+  })
   const staleLeads = activeLeads.filter(l => {
     const ref = l.next_follow_up || l.created_at
     const d = daysBetween(ref)
@@ -164,9 +196,13 @@ export default async function AdminDashboardPage() {
               <small className="muted">Recorded payments</small>
             </div>
             <div className="kpi">
-              <span className="muted">Outstanding payments</span>
+              <span className="muted">Pending / Outstanding</span>
               <strong>{formatINR(outstandingPayments)}</strong>
-              <small className="muted">{overdueInvoices.length} overdue invoice(s)</small>
+              <small className="muted">
+                {totalProjectValue > 0
+                  ? `Project value ${formatINR(totalProjectValue)} • Paid ${formatINR(totalProjectPaid)}`
+                  : `${overdueInvoices.length} overdue invoice(s)`}
+              </small>
             </div>
           </>
         )}
@@ -209,28 +245,97 @@ export default async function AdminDashboardPage() {
         <HorizontalSourceChart title="Projects by status" data={projectStatusData} />
       </section>
 
+      {isAdmin && projectBilling.length > 0 && (
+        <section className="card table-card">
+          <div className="row wrap-row">
+            <div>
+              <h2>Project Pending Amounts &amp; Bills</h2>
+              <small className="muted">
+                Calculated from each project&apos;s value minus paid invoices. Click to update bills or generate/edit payment splits.
+              </small>
+            </div>
+            <Link href="/admin/invoices" className="btn sm">
+              Manage all bills
+            </Link>
+          </div>
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Project</th>
+                  <th>Status</th>
+                  <th>Project Value</th>
+                  <th>Billed</th>
+                  <th>Paid</th>
+                  <th>Pending</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {projectBilling.map(p => (
+                  <tr key={p.id}>
+                    <td>
+                      <Link href={`/admin/projects/${p.id}`}>
+                        <strong>{p.title}</strong>
+                      </Link>
+                    </td>
+                    <td><span className="tag">{p.status}</span></td>
+                    <td>{formatINR(p.budget)}</td>
+                    <td>{formatINR(p.billed)} ({p.invoiceCount})</td>
+                    <td>{formatINR(p.paid)}</td>
+                    <td>
+                      <strong className={p.pending > 0 ? 'err' : 'ok-text'}>
+                        {formatINR(p.pending)}
+                      </strong>
+                    </td>
+                    <td>
+                      <div className="row compact">
+                        <Link href={`/admin/projects/${p.id}`} className="ghost sm">
+                          Update bill
+                        </Link>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
       <section className="grid two">
         <div className="card">
           <div className="row">
             <h2>Needs attention</h2>
             <span className="tag">
-              {overdueInvoices.length + staleLeads.length + overdueProjects.length + renewalsDue30.length} items
+              {pendingInvoices.length + staleLeads.length + overdueProjects.length + renewalsDue30.length} items
             </span>
           </div>
 
           <div className="stack-list">
-            {overdueInvoices.map(inv => (
-              <Link key={inv.id} href="/admin/invoices" className="attention-item danger">
-                <div>
-                  <strong>Overdue invoice {inv.invoice_number}</strong>
-                  <small className="muted">
-                    Due {formatDate(inv.due_date)} • Balance{' '}
-                    {formatINR(Number(inv.total) - Number(inv.amount_paid || 0))}
-                  </small>
-                </div>
-                <span className="pill danger-pill">Overdue</span>
-              </Link>
-            ))}
+            {isAdmin && pendingInvoices.map(inv => {
+              const isOverdue = inv.status === 'Overdue' || (inv.due_date && inv.due_date < todayStr)
+              const bal = Math.max(0, Number(inv.total) - Number(inv.amount_paid || 0))
+              return (
+                <Link
+                  key={inv.id}
+                  href={`/invoice/${inv.id}`}
+                  className={isOverdue ? 'attention-item danger' : 'attention-item warn'}
+                >
+                  <div>
+                    <strong>
+                      {isOverdue ? 'Overdue' : 'Pending payment'}: {inv.invoice_number}
+                    </strong>
+                    <small className="muted">
+                      Due {formatDate(inv.due_date)} • Balance {formatINR(bal)}
+                    </small>
+                  </div>
+                  <span className={isOverdue ? 'pill danger-pill' : 'pill warn'}>
+                    {isOverdue ? 'Overdue' : inv.status}
+                  </span>
+                </Link>
+              )
+            })}
 
             {staleLeads.map(l => (
               <Link key={l.id} href="/admin/leads" className="attention-item warn">
@@ -271,7 +376,7 @@ export default async function AdminDashboardPage() {
               )
             })}
 
-            {overdueInvoices.length === 0 &&
+            {pendingInvoices.length === 0 &&
               staleLeads.length === 0 &&
               overdueProjects.length === 0 &&
               renewalsDue30.length === 0 && (

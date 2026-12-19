@@ -27,6 +27,11 @@ export default async function Dashboard() {
     { data: renewalRows },
     { data: activityRows },
     { data: settings },
+    { data: authRes },
+    { data: details },
+    { data: contractRows },
+    { data: ticketRows },
+    { data: ticketReplyRows },
   ] = await Promise.all([
     ids.length
       ? db.from('project_secrets').select('project_id,prototype_url').in('project_id', ids)
@@ -47,17 +52,48 @@ export default async function Dashboard() {
     db.from('renewals').select('*').eq('client_id', u.id).order('renewal_date'),
     db
       .from('activities')
-      .select('id,activity_type,title,body,created_at')
+      .select('id,entity_type,entity_id,activity_type,title,body,created_at')
       .eq('client_id', u.id)
       .neq('activity_type', 'audit')
       .order('created_at', { ascending: false })
-      .limit(20),
+      .limit(40),
     db.from('agency_settings').select('agency_name,upi_id,bank_name,bank_account_number,bank_ifsc').eq('id', 1).single(),
+    db.auth.admin.getUserById(u.id),
+    db.from('client_details').select('*').eq('client_id', u.id).single(),
+    db.from('contracts').select('*').eq('client_id', u.id).neq('status', 'Draft').order('created_at', { ascending: false }),
+    db.from('tickets').select('*').eq('client_id', u.id).order('updated_at', { ascending: false }),
+    db.from('ticket_replies').select('*').order('created_at', { ascending: true }),
   ])
+
+  const meta = (authRes?.user?.user_metadata ?? {}) as Record<string, unknown>
+  const avatarPath = typeof meta.avatar_path === 'string' ? meta.avatar_path : ''
+  const profileData = {
+    name: u.name ?? '',
+    email: u.email,
+    company: (details?.company as string | null) ?? (typeof meta.company === 'string' ? meta.company : ''),
+    phone: (details?.phone as string | null) ?? (typeof meta.phone === 'string' ? meta.phone : ''),
+    gstNumber: (details?.gst_number as string | null) ?? (typeof meta.gst_number === 'string' ? meta.gst_number : ''),
+    website: (details?.website as string | null) ?? (typeof meta.website === 'string' ? meta.website : ''),
+    industry: (details?.industry as string | null) ?? (typeof meta.industry === 'string' ? meta.industry : ''),
+    address: (details?.address as string | null) ?? (typeof meta.address === 'string' ? meta.address : ''),
+    avatarUrl: avatarPath
+      ? `/api/profile/avatar?uid=${encodeURIComponent(u.id)}&t=${String(meta.avatar_updated_at ?? '')}`
+      : '',
+  }
 
   const secretMap = new Map(
     (secRows ?? []).map(x => [x.project_id, parseSecret(x.prototype_url)])
   )
+
+  const activeInvoiceIds = new Set((invoiceRows ?? []).map(i => i.id))
+  const visibleTimeline = (activityRows ?? [])
+    .filter(a => {
+      if (a.activity_type === 'invoice' || a.entity_type === 'invoice') {
+        return Boolean(a.entity_id && activeInvoiceIds.has(a.entity_id))
+      }
+      return true
+    })
+    .slice(0, 20)
 
   const rank: Record<string, number> = {
     Active: 0,
@@ -141,7 +177,7 @@ export default async function Dashboard() {
         billing_cycle: r.billing_cycle,
         status: r.status,
       }))}
-      timeline={(activityRows ?? []).map(a => ({
+      timeline={visibleTimeline.map(a => ({
         id: a.id,
         activity_type: a.activity_type,
         title: a.title,
@@ -149,6 +185,36 @@ export default async function Dashboard() {
         created_at: a.created_at ?? '',
       }))}
       agencyUpiId={settings?.upi_id ?? ''}
+      profile={profileData}
+      contracts={(contractRows ?? []).map(c => ({
+        id: c.id,
+        contract_number: c.contract_number,
+        title: c.title,
+        body: c.body,
+        status: c.status,
+        start_date: c.start_date ?? '',
+        end_date: c.end_date ?? '',
+        signed_name: c.signed_name ?? '',
+        signed_at: c.signed_at ?? '',
+      }))}
+      tickets={(ticketRows ?? []).map(t => ({
+        id: t.id,
+        ticket_number: t.ticket_number,
+        subject: t.subject,
+        message: t.message,
+        status: t.status,
+        priority: t.priority,
+        created_at: t.created_at ?? '',
+        replies: (ticketReplyRows ?? [])
+          .filter(r => r.ticket_id === t.id)
+          .map(r => ({
+            id: r.id,
+            author_name: r.author_name ?? 'Team',
+            author_role: r.author_role ?? 'member',
+            body: r.body,
+            created_at: r.created_at ?? '',
+          })),
+      }))}
     />
   )
 }

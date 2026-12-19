@@ -9,4 +9,4 @@ export async function middleware(req: NextRequest) {
   await s.auth.getSession()
   return res
 }
-export const config = { matcher: ['/((?!_next|logo.svg|logo.png|favicon.ico|api/cron).*)'] }
+export const config = { matcher: ['/((?!_next|logo.svg|logo.png|favicon.ico|api/cron|auth/callback).*)'] }

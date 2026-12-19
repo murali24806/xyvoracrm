@@ -18,6 +18,7 @@ create table if not exists profiles (
 
 alter table profiles add column if not exists active boolean not null default true;
 alter table profiles add column if not exists phone text;
+alter table profiles add column if not exists avatar_url text;
 alter table profiles add column if not exists created_at timestamptz default now();
 
 -- Role helper (security definer avoids RLS recursion on profiles)
@@ -344,7 +345,7 @@ create table if not exists reminders (
 create table if not exists agency_settings (
   id int primary key default 1 check (id = 1),
   agency_name text not null default 'XyvorA',
-  tagline text default 'Digital & Brand Studio',
+  tagline text default '',
   logo_url text default '/logo.png',
   email text,
   phone text,
@@ -622,6 +623,207 @@ for delete using (
   and public.app_role() in ('admin', 'manager')
 );
 
+-- Refresh PostgREST schema cache immediately
+notify pgrst, 'reload schema';
+
 -- AFTER creating your own admin user in Supabase > Authentication > Users, run:
 -- insert into profiles (id,email,name,role) values ('YOUR-USER-UUID','you@email.com','Admin','admin')
 -- on conflict (id) do update set role = 'admin', active = true;
+
+
+-- =============================================================================
+-- Tiers 1–3 Extensions: Expenses, Contracts, Time Logs, Tickets, Payment Proofs,
+-- Recurring Invoices, In-App Notifications, and Extended Task Fields
+-- =============================================================================
+
+alter table tasks add column if not exists estimated_hours numeric(6,2) default 0;
+alter table tasks add column if not exists checklist jsonb default '[]'::jsonb;
+
+-- 20. Expenses (Admin only)
+create table if not exists expenses (
+  id uuid primary key default gen_random_uuid(),
+  category text not null default 'Software',
+  vendor text,
+  amount numeric(12,2) not null,
+  gst_amount numeric(12,2) default 0,
+  expense_date date not null default current_date,
+  project_id uuid references projects(id) on delete set null,
+  receipt_path text,
+  notes text,
+  created_by uuid references profiles(id) on delete set null,
+  created_at timestamptz default now()
+);
+
+-- 21. Contracts / Agreements (with client e-signature)
+create table if not exists contracts (
+  id uuid primary key default gen_random_uuid(),
+  contract_number text unique not null,
+  client_id uuid not null references profiles(id) on delete cascade,
+  project_id uuid references projects(id) on delete set null,
+  title text not null,
+  body text not null,
+  start_date date,
+  end_date date,
+  status text not null default 'Draft',
+  signed_name text,
+  signed_at timestamptz,
+  signed_ip text,
+  created_by uuid references profiles(id) on delete set null,
+  created_at timestamptz default now()
+);
+
+-- 22. Time Tracking & Billable Hours
+create table if not exists time_logs (
+  id uuid primary key default gen_random_uuid(),
+  project_id uuid not null references projects(id) on delete cascade,
+  task_id uuid references tasks(id) on delete set null,
+  user_id uuid not null references profiles(id) on delete cascade,
+  log_date date not null default current_date,
+  hours numeric(6,2) not null check (hours > 0),
+  billable boolean not null default true,
+  hourly_rate numeric(10,2) default 0,
+  notes text,
+  invoiced boolean not null default false,
+  created_at timestamptz default now()
+);
+
+-- 23. Support Tickets & Replies
+create table if not exists tickets (
+  id uuid primary key default gen_random_uuid(),
+  ticket_number text unique not null,
+  client_id uuid not null references profiles(id) on delete cascade,
+  project_id uuid references projects(id) on delete set null,
+  subject text not null,
+  message text not null,
+  status text not null default 'Open',
+  priority text not null default 'Medium',
+  assignee_id uuid references profiles(id) on delete set null,
+  created_at timestamptz default now(),
+  updated_at timestamptz default now()
+);
+
+create table if not exists ticket_replies (
+  id uuid primary key default gen_random_uuid(),
+  ticket_id uuid not null references tickets(id) on delete cascade,
+  author_id uuid references profiles(id) on delete set null,
+  author_name text,
+  author_role text,
+  body text not null,
+  created_at timestamptz default now()
+);
+
+-- 24. Payment Proofs ("I've Paid" UTR + screenshot)
+create table if not exists payment_proofs (
+  id uuid primary key default gen_random_uuid(),
+  invoice_id uuid not null references invoices(id) on delete cascade,
+  client_id uuid not null references profiles(id) on delete cascade,
+  amount numeric(12,2) not null,
+  utr_reference text not null,
+  proof_path text,
+  notes text,
+  status text not null default 'Pending',
+  reviewed_by uuid references profiles(id) on delete set null,
+  reviewed_at timestamptz,
+  created_at timestamptz default now()
+);
+
+-- 25. Recurring Retainer Invoices
+create table if not exists recurring_invoices (
+  id uuid primary key default gen_random_uuid(),
+  client_id uuid not null references profiles(id) on delete cascade,
+  project_id uuid references projects(id) on delete set null,
+  title text not null,
+  frequency text not null default 'monthly',
+  amount numeric(12,2) not null,
+  gst_percent numeric(5,2) not null default 18,
+  next_run_date date not null,
+  active boolean not null default true,
+  notes text,
+  last_run_at timestamptz,
+  created_by uuid references profiles(id) on delete set null,
+  created_at timestamptz default now()
+);
+
+-- 26. In-App Notifications
+create table if not exists notifications (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references profiles(id) on delete cascade,
+  title text not null,
+  body text,
+  link text,
+  is_read boolean not null default false,
+  created_at timestamptz default now()
+);
+
+-- Enable RLS
+alter table expenses enable row level security;
+alter table contracts enable row level security;
+alter table time_logs enable row level security;
+alter table tickets enable row level security;
+alter table ticket_replies enable row level security;
+alter table payment_proofs enable row level security;
+alter table recurring_invoices enable row level security;
+alter table notifications enable row level security;
+
+-- RLS Policies
+drop policy if exists "expenses admin only" on expenses;
+create policy "expenses admin only" on expenses for all using (public.is_admin()) with check (public.is_admin());
+
+drop policy if exists "contracts read" on contracts;
+create policy "contracts read" on contracts for select using (
+  public.is_admin() or public.app_role() = 'manager' or client_id = auth.uid()
+);
+drop policy if exists "contracts admin write" on contracts;
+create policy "contracts admin write" on contracts for all using (
+  public.app_role() in ('admin', 'manager')
+) with check (
+  public.app_role() in ('admin', 'manager')
+);
+
+drop policy if exists "time_logs access" on time_logs;
+create policy "time_logs access" on time_logs for all using (
+  public.app_role() in ('admin', 'manager') or user_id = auth.uid()
+) with check (
+  public.app_role() in ('admin', 'manager') or user_id = auth.uid()
+);
+
+drop policy if exists "tickets read" on tickets;
+create policy "tickets read" on tickets for select using (
+  client_id = auth.uid() or public.is_staff()
+);
+drop policy if exists "tickets insert" on tickets;
+create policy "tickets insert" on tickets for insert with check (
+  client_id = auth.uid() or public.is_staff()
+);
+drop policy if exists "tickets staff update" on tickets;
+create policy "tickets staff update" on tickets for update using (public.is_staff());
+
+drop policy if exists "ticket_replies read" on ticket_replies;
+create policy "ticket_replies read" on ticket_replies for select using (
+  public.is_staff()
+  or exists (select 1 from tickets t where t.id = ticket_replies.ticket_id and t.client_id = auth.uid())
+);
+drop policy if exists "ticket_replies insert" on ticket_replies;
+create policy "ticket_replies insert" on ticket_replies for insert with check (
+  public.is_staff()
+  or exists (select 1 from tickets t where t.id = ticket_replies.ticket_id and t.client_id = auth.uid())
+);
+
+drop policy if exists "payment_proofs access" on payment_proofs;
+create policy "payment_proofs access" on payment_proofs for select using (
+  public.is_admin() or client_id = auth.uid()
+);
+drop policy if exists "payment_proofs client insert" on payment_proofs;
+create policy "payment_proofs client insert" on payment_proofs for insert with check (
+  client_id = auth.uid() or public.is_admin()
+);
+drop policy if exists "payment_proofs admin write" on payment_proofs;
+create policy "payment_proofs admin write" on payment_proofs for update using (public.is_admin());
+
+drop policy if exists "recurring_invoices admin" on recurring_invoices;
+create policy "recurring_invoices admin" on recurring_invoices for all using (public.is_admin()) with check (public.is_admin());
+
+drop policy if exists "notifications own" on notifications;
+create policy "notifications own" on notifications for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+notify pgrst, 'reload schema';

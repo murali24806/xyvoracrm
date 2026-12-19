@@ -321,7 +321,7 @@ export async function addActivityNote(_: ActionState, f: FormData): Promise<Acti
 }
 
 export async function createReminder(_: ActionState, f: FormData): Promise<ActionState> {
-  const actor = await requireStaff()
+  const actor = await requireManagerOrAdmin()
   const title = s(f, 'title')
   const dueDate = s(f, 'due_date')
   const entityType = s(f, 'entity_type') || 'lead'
@@ -343,6 +343,7 @@ export async function createReminder(_: ActionState, f: FormData): Promise<Actio
   if (error) return { ok: false, error: error.message }
 
   revalidatePath('/admin')
+  revalidatePath('/admin/calendar')
   if (clientId) revalidatePath(`/admin/clients/${clientId}`)
   return { ok: true, message: 'Follow-up reminder scheduled.' }
 }

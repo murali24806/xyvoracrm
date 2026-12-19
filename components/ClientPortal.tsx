@@ -5,11 +5,19 @@ import {
   logout,
   postProjectComment,
   submitSupportRequest,
+  updateOwnProfile,
   type ActionState,
 } from '../app/actions'
 import { daysBetween, formatDate, formatDateTime, formatINR } from '../lib/format'
 import BrandLogo from './BrandLogo'
 import ViewButton from './ViewButton'
+import {
+  ClientContractsTab,
+  ClientFileUploadBox,
+  ClientOnboardingChecklist,
+  ClientTicketsSection,
+  PaymentProofModal,
+} from './ClientPortalExtras'
 
 export type ClientProject = {
   id: string
@@ -120,6 +128,9 @@ export default function ClientPortal({
   renewals,
   timeline,
   agencyUpiId,
+  profile,
+  contracts,
+  tickets,
 }: {
   name?: string
   email?: string
@@ -132,14 +143,81 @@ export default function ClientPortal({
   renewals: ClientRenewal[]
   timeline: ClientTimelineItem[]
   agencyUpiId: string
+  profile: {
+    name: string
+    email: string
+    company: string
+    phone: string
+    gstNumber: string
+    website: string
+    industry: string
+    address: string
+    avatarUrl: string
+  }
+  contracts: {
+    id: string
+    contract_number: string
+    title: string
+    body: string
+    status: string
+    start_date: string
+    end_date: string
+    signed_name: string
+    signed_at: string
+  }[]
+  tickets: {
+    id: string
+    ticket_number: string
+    subject: string
+    message: string
+    status: string
+    priority: string
+    created_at: string
+    replies: { id: string; author_name: string; author_role: string; body: string; created_at: string }[]
+  }[]
 }) {
-  const [tab, setTab] = useState<'projects' | 'invoices' | 'files' | 'renewals' | 'timeline' | 'support'>('projects')
+  const [tab, setTab] = useState<'projects' | 'invoices' | 'files' | 'contracts' | 'renewals' | 'timeline' | 'support' | 'profile'>('projects')
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [proofInv, setProofInv] = useState<{ id: string; invoice_number: string; balance: number } | null>(null)
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>('All')
   const [payNotice, setPayNotice] = useState<string | null>(null)
+  const [avatarUrl, setAvatarUrl] = useState(profile.avatarUrl)
+  const [avatarUploading, setAvatarUploading] = useState(false)
+  const [avatarMsg, setAvatarMsg] = useState<{ ok?: boolean; text: string } | null>(null)
 
   const [msState, msAct, msPending] = useActionState<ActionState, FormData>(clientApproveMilestone, null)
   const [cmtState, cmtAct, cmtPending] = useActionState<ActionState, FormData>(postProjectComment, null)
   const [supState, supAct, supPending] = useActionState<ActionState, FormData>(submitSupportRequest, null)
+  const [profState, profAct, profPending] = useActionState<ActionState, FormData>(updateOwnProfile, null)
+
+  const initials = (profile.name || profile.email || 'C')
+    .split(/\s+/)
+    .slice(0, 2)
+    .map(w => w[0]?.toUpperCase() || '')
+    .join('')
+
+  async function handleAvatarChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    if (!file) return
+    setAvatarUploading(true)
+    setAvatarMsg(null)
+    try {
+      const fd = new FormData()
+      fd.append('avatar', file)
+      const res = await fetch('/api/profile/avatar', { method: 'POST', body: fd })
+      const data = (await res.json()) as { ok?: boolean; avatarUrl?: string; error?: string }
+      if (!res.ok || !data.avatarUrl) {
+        setAvatarMsg({ ok: false, text: data.error || 'Could not upload photo.' })
+      } else {
+        setAvatarUrl(data.avatarUrl)
+        setAvatarMsg({ ok: true, text: 'Profile photo updated!' })
+      }
+    } catch {
+      setAvatarMsg({ ok: false, text: 'Upload failed. Please try again.' })
+    } finally {
+      setAvatarUploading(false)
+    }
+  }
 
   const watermarkText = `${company || name || email || 'Client'} • XyvorA`
 
@@ -177,75 +255,171 @@ export default function ClientPortal({
     )
   }
 
+  function goTab(next: typeof tab) {
+    setTab(next)
+    setMenuOpen(false)
+  }
+
   return (
-    <div className="wrap client-protected" onContextMenu={e => e.preventDefault()}>
-      <header className="top-header">
-        <div className="row compact">
+    <div className="portal-drawer-shell client-protected" onContextMenu={e => e.preventDefault()}>
+      {menuOpen && (
+        <div
+          className="drawer-backdrop"
+          onClick={() => setMenuOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
+      <aside
+        className={menuOpen ? 'portal-left-sidebar drawer open' : 'portal-left-sidebar drawer'}
+        aria-label="Client Portal Menu"
+      >
+        <div className="sidebar-top-profile">
+          <button type="button" className="sidebar-user-card top" onClick={() => goTab('profile')}>
+            {avatarUrl ? (
+              <img src={avatarUrl} alt={profile.name || 'Profile'} className="avatar-sm" />
+            ) : (
+              <span className="avatar-sm avatar-fallback">{initials}</span>
+            )}
+            <span className="sidebar-user-meta">
+              <strong>{profile.name || 'Client'}</strong>
+              <small className="muted">Edit profile</small>
+            </span>
+          </button>
+          <button
+            type="button"
+            className="x"
+            onClick={() => setMenuOpen(false)}
+            aria-label="Close menu"
+          >
+            ✕
+          </button>
+        </div>
+
+        <span className="portal-sidebar-title">Menu</span>
+        <nav className="portal-side-nav">
+          <button type="button" className={tab === 'projects' ? 'nav-pill side-pill active' : 'nav-pill side-pill'} onClick={() => goTab('projects')}>
+            Projects ({projects.length})
+          </button>
+          <button type="button" className={tab === 'invoices' ? 'nav-pill side-pill active' : 'nav-pill side-pill'} onClick={() => goTab('invoices')}>
+            Invoices ({invoices.length})
+          </button>
+          <button type="button" className={tab === 'files' ? 'nav-pill side-pill active' : 'nav-pill side-pill'} onClick={() => goTab('files')}>
+            Files ({files.length})
+          </button>
+          <button type="button" className={tab === 'contracts' ? 'nav-pill side-pill active' : 'nav-pill side-pill'} onClick={() => goTab('contracts')}>
+            Contracts ({contracts.length})
+          </button>
+          <button type="button" className={tab === 'renewals' ? 'nav-pill side-pill active' : 'nav-pill side-pill'} onClick={() => goTab('renewals')}>
+            Renewals ({renewals.length})
+          </button>
+          <button type="button" className={tab === 'timeline' ? 'nav-pill side-pill active' : 'nav-pill side-pill'} onClick={() => goTab('timeline')}>
+            Timeline
+          </button>
+          <button type="button" className={tab === 'support' ? 'nav-pill side-pill active' : 'nav-pill side-pill'} onClick={() => goTab('support')}>
+            Support
+          </button>
+          <button type="button" className={tab === 'profile' ? 'nav-pill side-pill active' : 'nav-pill side-pill'} onClick={() => goTab('profile')}>
+            Profile
+          </button>
+        </nav>
+
+        <div className="sidebar-bottom-brand">
           <BrandLogo size="sm" />
           {company && <span className="tag">{company}</span>}
         </div>
-        <form action={logout}>
-          <button className="ghost sm">Sign out</button>
-        </form>
-      </header>
+      </aside>
 
-      <div className="portal-hero">
-        <h1>Welcome{name ? `, ${name}` : ''}</h1>
-        <p className="muted">
-          Track live progress, approve milestones, download deliverables, preview prototypes, and pay invoices securely.
-        </p>
-      </div>
+      <div className="portal-body full">
+        <header className="top-header">
+          <div className="row compact">
+            <button
+              type="button"
+              className="ghost sm menu-trigger"
+              onClick={() => setMenuOpen(v => !v)}
+              aria-label="Toggle menu"
+            >
+              ☰ Menu
+            </button>
+            <button
+              type="button"
+              className="logo-trigger"
+              onClick={() => setMenuOpen(v => !v)}
+              aria-label="Open menu"
+            >
+              <BrandLogo size="sm" />
+            </button>
+            {company && <span className="tag hide-sm">{company}</span>}
+          </div>
+          <div className="row compact">
+            <button
+              type="button"
+              className="header-avatar-btn"
+              onClick={() => setMenuOpen(v => !v)}
+              aria-label="Open profile menu"
+            >
+              {avatarUrl ? (
+                <img src={avatarUrl} alt={profile.name || 'Profile'} className="avatar-sm" />
+              ) : (
+                <span className="avatar-sm avatar-fallback">{initials}</span>
+              )}
+            </button>
+            <form action={logout}>
+              <button className="ghost sm">Sign out</button>
+            </form>
+          </div>
+        </header>
 
-      <section className="kpi-grid">
-        <div className="kpi">
-          <span className="muted">Active projects</span>
-          <strong>{stats.activeCount}</strong>
-          <small className="muted">In progress or review</small>
+        <div className="portal-hero">
+          <h1>Welcome{name ? `, ${name}` : ''}</h1>
+          <p className="muted">
+            Track live progress, approve milestones, download deliverables, preview prototypes, and pay invoices securely.
+          </p>
         </div>
-        <div className="kpi">
-          <span className="muted">Completed</span>
-          <strong>{stats.completed}</strong>
-          <small className="muted">{projects.length} total assigned</small>
-        </div>
-        <div className="kpi">
-          <span className="muted">Overall progress</span>
-          <strong>{stats.avg}%</strong>
-          <small className="muted">Current milestone average</small>
-        </div>
-        <div className="kpi">
-          <span className="muted">Balance due</span>
-          <strong>{formatINR(stats.outstanding)}</strong>
-          <small className="muted">{invoices.filter(i => i.status !== 'Paid').length} open invoice(s)</small>
-        </div>
-      </section>
 
-      <nav className="admin-nav" aria-label="Client Portal Sections">
-        <button type="button" className={tab === 'projects' ? 'nav-pill active' : 'nav-pill'} onClick={() => setTab('projects')}>
-          Projects ({projects.length})
-        </button>
-        <button type="button" className={tab === 'invoices' ? 'nav-pill active' : 'nav-pill'} onClick={() => setTab('invoices')}>
-          Invoices ({invoices.length})
-        </button>
-        <button type="button" className={tab === 'files' ? 'nav-pill active' : 'nav-pill'} onClick={() => setTab('files')}>
-          Files ({files.length})
-        </button>
-        <button type="button" className={tab === 'renewals' ? 'nav-pill active' : 'nav-pill'} onClick={() => setTab('renewals')}>
-          Renewals ({renewals.length})
-        </button>
-        <button type="button" className={tab === 'timeline' ? 'nav-pill active' : 'nav-pill'} onClick={() => setTab('timeline')}>
-          Timeline
-        </button>
-        <button type="button" className={tab === 'support' ? 'nav-pill active' : 'nav-pill'} onClick={() => setTab('support')}>
-          Support
-        </button>
-      </nav>
+        <section className="kpi-grid">
+          <div className="kpi">
+            <span className="muted">Active projects</span>
+            <strong>{stats.activeCount}</strong>
+            <small className="muted">In progress or review</small>
+          </div>
+          <div className="kpi">
+            <span className="muted">Completed</span>
+            <strong>{stats.completed}</strong>
+            <small className="muted">{projects.length} total assigned</small>
+          </div>
+          <div className="kpi">
+            <span className="muted">Overall progress</span>
+            <strong>{stats.avg}%</strong>
+            <small className="muted">Current milestone average</small>
+          </div>
+          <div className="kpi">
+            <span className="muted">Balance due</span>
+            <strong>{formatINR(stats.outstanding)}</strong>
+            <small className="muted">{invoices.filter(i => i.status !== 'Paid').length} open invoice(s)</small>
+          </div>
+        </section>
 
-      {msState?.ok && <p className="ok-text">{msState.message}</p>}
-      {cmtState?.ok && <p className="ok-text">{cmtState.message}</p>}
-      {payNotice && <div className="alert">{payNotice}</div>}
+        <div className="portal-main">
+          {msState?.ok && <p className="ok-text">{msState.message}</p>}
+          {cmtState?.ok && <p className="ok-text">{cmtState.message}</p>}
+          {payNotice && <div className="alert">{payNotice}</div>}
 
       {tab === 'projects' && (
         <>
+          {stats.outstanding > 0 && (
+            <div className="banner" style={{ borderColor: '#fbbf24', background: '#fffbeb' }}>
+              <div>
+                <strong>Pending Payment: {formatINR(stats.outstanding)}</strong>
+                <p className="muted">
+                  You have {invoices.filter(i => i.status !== 'Paid').length} open invoice(s). View your branded bill or pay via UPI.
+                </p>
+              </div>
+              <button type="button" className="btn sm" onClick={() => setTab('invoices')}>
+                View &amp; Pay Invoices
+              </button>
+            </div>
+          )}
           {projects.length > 0 && (
             <div className="filter-bar">
               <div className="chips">
@@ -397,6 +571,16 @@ export default function ClientPortal({
               })}
             </div>
           )}
+
+          <div style={{ marginTop: '1.1rem' }}>
+            <ClientOnboardingChecklist
+              profileComplete={Boolean(profile.name && profile.phone && profile.company)}
+              hasFiles={files.length > 0}
+              hasSignedContract={contracts.some(c => c.status === 'Signed')}
+              hasApprovedMilestone={milestones.some(m => m.status === 'approved' || m.status === 'completed')}
+              onNavigate={setTab}
+            />
+          </div>
         </>
       )}
 
@@ -434,17 +618,35 @@ export default function ClientPortal({
                       </td>
                       <td>
                         <div className="row compact wrap-row">
+                          <a href={`/invoice/${inv.id}`} className="ghost sm">
+                            View Bill
+                          </a>
                           <a href={`/api/invoices/${inv.id}/pdf`} className="ghost sm">
                             Download PDF
                           </a>
                           {inv.status !== 'Paid' && balance > 0 && (
-                            <button
-                              type="button"
-                              className="btn sm"
-                              onClick={() => handlePayNow(inv)}
-                            >
-                              {`Pay via UPI (${formatINR(balance)})`}
-                            </button>
+                            <>
+                              <button
+                                type="button"
+                                className="btn sm"
+                                onClick={() => handlePayNow(inv)}
+                              >
+                                {`Pay via UPI (${formatINR(balance)})`}
+                              </button>
+                              <button
+                                type="button"
+                                className="ghost sm"
+                                onClick={() =>
+                                  setProofInv({
+                                    id: inv.id,
+                                    invoice_number: inv.invoice_number,
+                                    balance,
+                                  })
+                                }
+                              >
+                                I&apos;ve Paid
+                              </button>
+                            </>
                           )}
                         </div>
                       </td>
@@ -467,6 +669,7 @@ export default function ClientPortal({
       {tab === 'files' && (
         <div className="card">
           <h2>Files &amp; deliverables</h2>
+          <ClientFileUploadBox projects={projects.map(p => ({ id: p.id, title: p.title }))} />
           <div className="stack-list">
             {files.map(f => (
               <div key={f.id} className="attention-item">
@@ -530,36 +733,95 @@ export default function ClientPortal({
         </div>
       )}
 
+      {tab === 'contracts' && <ClientContractsTab contracts={contracts} />}
+
       {tab === 'support' && (
-        <form action={supAct} className="card">
-          <h2>Request support or changes</h2>
-          <p className="muted">Need an update, domain help, or extra preview access? Send a request directly to XyvorA.</p>
-          <label>
-            Related project (optional)
-            <select name="project_id" defaultValue="">
-              <option value="">General inquiry</option>
-              {projects.map(p => (
-                <option key={p.id} value={p.id}>
-                  {p.title}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Subject *
-            <input name="subject" placeholder="Need domain DNS update / extend preview" required />
-          </label>
-          <label>
-            Details *
-            <textarea name="message" rows={4} placeholder="Describe what you need..." required />
-          </label>
-          {supState?.error && <p className="err">{supState.error}</p>}
-          {supState?.ok && <p className="ok-text">{supState.message}</p>}
-          <button className="btn" disabled={supPending}>
-            {supPending ? 'Sending...' : 'Submit support request'}
-          </button>
-        </form>
+        <ClientTicketsSection
+          tickets={tickets}
+          projects={projects.map(p => ({ id: p.id, title: p.title }))}
+        />
       )}
+
+      {proofInv && <PaymentProofModal invoice={proofInv} onClose={() => setProofInv(null)} />}
+
+      {tab === 'profile' && (
+        <div className="card">
+          <h2>Your profile &amp; photo</h2>
+          <p className="muted">
+            Keep your contact and billing details up to date so XyvorA can prepare accurate invoices and reach you quickly.
+          </p>
+
+          <div className="avatar-upload-row">
+            {avatarUrl ? (
+              <img src={avatarUrl} alt={profile.name || 'Profile photo'} className="avatar-lg" />
+            ) : (
+              <span className="avatar-lg avatar-fallback">{initials}</span>
+            )}
+            <div className="avatar-upload-controls">
+              <label className="btn sm upload-btn">
+                {avatarUploading ? 'Uploading...' : avatarUrl ? 'Change photo' : 'Upload photo'}
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/gif"
+                  onChange={handleAvatarChange}
+                  disabled={avatarUploading}
+                  hidden
+                />
+              </label>
+              <small className="muted">PNG, JPG, WebP, or GIF up to 2 MB.</small>
+              {avatarMsg && (
+                <small className={avatarMsg.ok ? 'ok-text' : 'err'}>{avatarMsg.text}</small>
+              )}
+            </div>
+          </div>
+
+          <div className="divider" />
+
+          <form action={profAct} className="stack-form">
+            <div className="grid two tight">
+              <label>
+                Full name *
+                <input name="name" defaultValue={profile.name} required />
+              </label>
+              <label>
+                Email (read-only)
+                <input value={profile.email} disabled className="muted-input" />
+              </label>
+              <label>
+                Company / Brand name
+                <input name="company" defaultValue={profile.company} placeholder="Studio Name Pvt Ltd" />
+              </label>
+              <label>
+                Phone / WhatsApp
+                <input name="phone" defaultValue={profile.phone} placeholder="+91 98765 43210" />
+              </label>
+              <label>
+                GST Number (optional)
+                <input name="gst_number" defaultValue={profile.gstNumber} placeholder="29ABCDE1234F1Z5" />
+              </label>
+              <label>
+                Website
+                <input name="website" defaultValue={profile.website} placeholder="https://yourcompany.com" />
+              </label>
+              <label>
+                Industry
+                <input name="industry" defaultValue={profile.industry} placeholder="Retail / SaaS / Interior Design" />
+              </label>
+              <label>
+                Billing address
+                <input name="address" defaultValue={profile.address} placeholder="City, State, PIN" />
+              </label>
+            </div>
+            {profState?.error && <p className="err">{profState.error}</p>}
+            {profState?.ok && <p className="ok-text">{profState.message}</p>}
+            <button className="btn" disabled={profPending}>
+              {profPending ? 'Saving profile...' : 'Save profile'}
+            </button>
+          </form>
+        </div>
+      )}
+        </div>
+      </div>
     </div>
   )
 }

@@ -4,6 +4,7 @@ import {
   convertProposalToInvoice,
   createInvoice,
   createProposal,
+  deleteInvoice,
   recordPayment,
   sendOverdueReminder,
   updateInvoiceStatus,
@@ -354,8 +355,8 @@ export default function InvoicesManager({
           </label>
           <div className="row compact wrap-row">
             <label className="check-label">
-              <input type="checkbox" name="send_email" defaultChecked={resendConfigured} />
-              <span>Email invoice to client</span>
+              <input type="checkbox" name="send_email" defaultChecked={false} />
+              <span>Email invoice immediately (leave unchecked to send later)</span>
             </label>
           </div>
           {invState?.error && <p className="err">{invState.error}</p>}
@@ -535,6 +536,9 @@ export default function InvoicesManager({
                     </td>
                     <td>
                       <div className="row compact wrap-row">
+                        <a href={`/invoice/${inv.id}`} className="ghost xs">
+                          View Bill
+                        </a>
                         <a href={`/api/invoices/${inv.id}/pdf`} className="ghost xs">
                           PDF
                         </a>
@@ -568,6 +572,18 @@ export default function InvoicesManager({
                             UPI Link
                           </a>
                         )}
+                        <button
+                          type="button"
+                          className="ghost xs danger-text"
+                          onClick={async () => {
+                            if (!confirm(`Delete invoice ${inv.invoice_number}? This also removes linked payments.`)) return
+                            const r = await deleteInvoice(inv.id)
+                            if (r.ok) window.location.reload()
+                            else setNotice(r.error || 'Could not delete invoice.')
+                          }}
+                        >
+                          Delete
+                        </button>
                       </div>
                     </td>
                   </tr>

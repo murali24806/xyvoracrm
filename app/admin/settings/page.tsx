@@ -22,7 +22,7 @@ export default async function SettingsPage() {
     <SettingsManager
       settings={{
         agency_name: row?.agency_name ?? 'XyvorA',
-        tagline: row?.tagline ?? 'Digital & Brand Studio',
+        tagline: row?.tagline === 'Digital & Brand Studio' ? '' : (row?.tagline ?? ''),
         logo_url: row?.logo_url ?? '/logo.png',
         email: row?.email ?? '',
         phone: row?.phone ?? '',

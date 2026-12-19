@@ -69,7 +69,7 @@ export async function GET(req: NextRequest) {
     sheetName = 'Revenue Invoices'
     const { data } = await db
       .from('invoices')
-      .select('invoice_number,issue_date,due_date,status,subtotal,gst_amount,total,amount_paid,profiles(name,email)')
+      .select('invoice_number,issue_date,due_date,status,subtotal,gst_amount,total,amount_paid,profiles!client_id(name,email)')
       .order('issue_date', { ascending: false })
     headers = ['Invoice #', 'Client', 'Issue Date', 'Due Date', 'Status', 'Subtotal', 'GST', 'Total (INR)', 'Paid (INR)']
     rows = (data ?? []).map(inv => {

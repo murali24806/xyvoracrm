@@ -20,6 +20,7 @@ import {
 } from '../lib/actions/projects'
 import { formatDate, formatDateTime, formatINR } from '../lib/format'
 import ViewButton from './ViewButton'
+import ProjectFinancials, { type ProjectInvoiceRow } from './ProjectFinancials'
 
 export type MilestoneRow = {
   id: string
@@ -55,6 +56,10 @@ export default function ProjectWorkspace({
   assignedMemberIds,
   canManageProject,
   isAdmin,
+  clientEmail = '',
+  clientPhone = '',
+  agencyUpiId = '',
+  projectInvoices = [],
 }: {
   project: {
     id: string
@@ -81,6 +86,10 @@ export default function ProjectWorkspace({
   assignedMemberIds: string[]
   canManageProject: boolean
   isAdmin: boolean
+  clientEmail?: string
+  clientPhone?: string
+  agencyUpiId?: string
+  projectInvoices?: ProjectInvoiceRow[]
 }) {
   const [uploading, setUploading] = useState(false)
   const [uploadErr, setUploadErr] = useState<string | null>(null)
@@ -149,6 +158,20 @@ export default function ProjectWorkspace({
           )}
         </div>
       </div>
+
+      {isAdmin && (
+        <ProjectFinancials
+          projectId={project.id}
+          clientId={project.client_id}
+          projectTitle={project.title}
+          projectValue={project.budget}
+          clientName={clientName}
+          clientEmail={clientEmail}
+          clientPhone={clientPhone}
+          agencyUpiId={agencyUpiId}
+          invoices={projectInvoices}
+        />
+      )}
 
       <div className="grid two">
         <div className="card">

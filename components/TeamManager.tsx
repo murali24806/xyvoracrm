@@ -22,14 +22,29 @@ export default function TeamManager({
   currentUserId: string
 }) {
   const [banner, setBanner] = useState<{ message?: string; inviteUrl?: string; emailed?: boolean } | null>(null)
+  const [password, setPassword] = useState('')
+  const [showPass, setShowPass] = useState(false)
   const [state, act, pending] = useActionState<ActionState, FormData>(
     async (prev, fd) => {
       const res = await inviteTeamMember(prev, fd)
-      if (res?.ok) setBanner({ message: res.message, inviteUrl: res.inviteUrl, emailed: res.emailed })
+      if (res?.ok) {
+        setBanner({ message: res.message, inviteUrl: res.inviteUrl, emailed: res.emailed })
+        setPassword('')
+      }
       return res
     },
     null
   )
+
+  function generatePassword() {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789!@#$'
+    let out = ''
+    for (let i = 0; i < 12; i++) {
+      out += chars[Math.floor(Math.random() * chars.length)]
+    }
+    setPassword(out)
+    setShowPass(true)
+  }
 
   return (
     <div>
@@ -51,14 +66,45 @@ export default function TeamManager({
 
       <div className="grid two">
         <form action={act} className="card">
-          <h2>Invite team member</h2>
+          <h2>Add team member &amp; login credentials</h2>
           <label>
             Full name *
             <input name="name" placeholder="Kiran Verma" required />
           </label>
           <label>
-            Email *
+            Email (Login ID) *
             <input name="email" type="email" placeholder="kiran@xyvora.in" required />
+          </label>
+          <label>
+            Login password *
+            <div className="input-group">
+              <input
+                name="password"
+                type={showPass ? 'text' : 'password'}
+                value={password}
+                onChange={e => setPassword(e.target.value)}
+                placeholder="Min 6 characters"
+                minLength={6}
+                required
+              />
+              <button
+                type="button"
+                className="ghost sm"
+                onClick={() => setShowPass(v => !v)}
+              >
+                {showPass ? 'Hide' : 'Show'}
+              </button>
+              <button
+                type="button"
+                className="ghost sm"
+                onClick={generatePassword}
+              >
+                Generate
+              </button>
+            </div>
+            <small className="muted">
+              Sent to the team member&apos;s email along with their one-click portal login link.
+            </small>
           </label>
           <label>
             Phone
@@ -74,7 +120,7 @@ export default function TeamManager({
           </label>
           {state?.error && <p className="err">{state.error}</p>}
           <button className="btn sm" disabled={pending}>
-            {pending ? 'Inviting...' : 'Send magic invite'}
+            {pending ? 'Creating & sending...' : 'Create & send credentials'}
           </button>
         </form>
 

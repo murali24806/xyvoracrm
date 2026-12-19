@@ -15,6 +15,8 @@ export type ProjectSummary = {
   start_date: string | null
   deadline: string | null
   budget: number
+  amountPaid?: number
+  amountInvoiced?: number
   progress: number
   notes: string
   hasPrototype: boolean
@@ -228,8 +230,19 @@ export default function ProjectsManager({
               <span className="muted">Due {formatDate(p.deadline)}</span>
             </div>
 
-            {showBudget && p.budget > 0 && (
-              <small className="muted">Budget: {formatINR(p.budget)}</small>
+            {showBudget && (
+              <div className="note-box">
+                <div className="row">
+                  <span className="muted">Project Value</span>
+                  <strong>{p.budget > 0 ? formatINR(p.budget) : 'Not set'}</strong>
+                </div>
+                <div className="row">
+                  <small className="ok-text">Paid: {formatINR(p.amountPaid ?? 0)}</small>
+                  <small className="muted">
+                    Balance: {formatINR(Math.max(0, p.budget - (p.amountPaid ?? 0)))}
+                  </small>
+                </div>
+              </div>
             )}
 
             <div className="row compact wrap-row">
