@@ -44,8 +44,8 @@ export default async function View({ params }: { params: Promise<{ id: string }>
             height: '100dvh',
             display: 'grid',
             placeItems: 'center',
-            background: '#f8fafc',
-            color: '#0f172a',
+            background: '#f1f5fa',
+            color: '#0f2137',
             padding: '1.25rem',
             textAlign: 'center',
             fontFamily: '"Segoe UI", system-ui, sans-serif',
@@ -56,14 +56,14 @@ export default async function View({ params }: { params: Promise<{ id: string }>
               width: '100%',
               maxWidth: 420,
               background: '#ffffff',
-              border: '1px solid #e2e8f0',
+              border: '1px solid #d7e2ef',
               borderRadius: 14,
               padding: '1.5rem',
-              boxShadow: '0 4px 16px rgba(15, 23, 42, 0.06)',
+              boxShadow: '0 8px 24px rgba(30, 58, 95, 0.08)',
             }}
           >
-            <h1 style={{ fontSize: '1.2rem', margin: '0 0 0.5rem' }}>Prototype Preview Expired</h1>
-            <p style={{ color: '#64748b', margin: 0, fontSize: '0.95rem', lineHeight: 1.5 }}>
+            <h1 style={{ fontSize: '1.2rem', margin: '0 0 0.5rem', color: '#1e3a5f' }}>Prototype Preview Expired</h1>
+            <p style={{ color: '#516b89', margin: 0, fontSize: '0.95rem', lineHeight: 1.5 }}>
               Your {sec.timerMinutes}-minute preview window has ended. Please contact XyvorA if you need extended access.
             </p>
           </div>

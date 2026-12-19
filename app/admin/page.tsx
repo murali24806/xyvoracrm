@@ -1,69 +1,316 @@
+import Link from 'next/link'
 import { redirect } from 'next/navigation'
-import { admin, me } from '../../lib/sb'
-import { getTimerStatus, parseSecret } from '../../lib/secrets'
-import AdminCRM, { type CRMClient, type CRMProject } from '../../components/AdminCRM'
+import { admin, isAdminRole, isManagerOrAdmin, isStaffRole, me } from '../../lib/sb'
+import { daysBetween, formatDate, formatINR } from '../../lib/format'
+import { HorizontalSourceChart, RevenueBarChart } from '../../components/Charts'
+import { QuickActionBar, RemindersList } from '../../components/DashboardQuickActions'
 
 export const dynamic = 'force-dynamic'
 
-export default async function Admin() {
-  const u = await me()
-  if (!u) redirect('/')
-  if (u.role !== 'admin') redirect('/dashboard')
+export default async function AdminDashboardPage() {
+  const user = await me()
+  if (!user) redirect('/')
+  if (!isStaffRole(user.role)) redirect('/dashboard')
 
   const db = admin()
-  const [{ data: profileRows }, { data: projectRows }, { data: secretRows }, { data: authData }] =
-    await Promise.all([
-      db.from('profiles').select('id,name,email').eq('role', 'client').order('name'),
-      db.from('projects').select('*').order('created_at', { ascending: false }),
-      db.from('project_secrets').select('project_id,prototype_url'),
-      db.auth.admin.listUsers({ page: 1, perPage: 1000 }),
-    ])
+  const isAdmin = isAdminRole(user.role)
+  const isMgr = isManagerOrAdmin(user.role)
+  const todayStr = new Date().toISOString().slice(0, 10)
+  const monthPrefix = todayStr.slice(0, 7)
 
-  const authMap = new Map((authData?.users ?? []).map(usr => [usr.id, usr]))
-  const secretMap = new Map(
-    (secretRows ?? []).map(sec => [
-      sec.project_id as string,
-      parseSecret(sec.prototype_url as string | null),
-    ])
+  const [
+    { data: allProjects },
+    { data: myMemberships },
+    { data: leads },
+    { data: invoices },
+    { data: payments },
+    { data: renewals },
+    { data: reminders },
+    { data: activities },
+  ] = await Promise.all([
+    db.from('projects').select('*'),
+    user.role === 'member'
+      ? db.from('project_members').select('project_id').eq('user_id', user.id)
+      : Promise.resolve({ data: [] as { project_id: string }[] }),
+    isMgr
+      ? db.from('leads').select('id,name,company,source,stage,expected_value,next_follow_up,created_at')
+      : Promise.resolve({ data: [] }),
+    isAdmin
+      ? db.from('invoices').select('id,invoice_number,client_id,total,amount_paid,status,due_date')
+      : Promise.resolve({ data: [] }),
+    isAdmin
+      ? db.from('payments').select('amount,payment_date')
+      : Promise.resolve({ data: [] }),
+    isMgr
+      ? db.from('renewals').select('id,service_name,category,renewal_date,cost,status,client_id')
+      : Promise.resolve({ data: [] }),
+    db
+      .from('reminders')
+      .select('id,title,due_date,completed,entity_type,assigned_to')
+      .eq('completed', false)
+      .order('due_date')
+      .limit(8),
+    db
+      .from('activities')
+      .select('id,title,activity_type,actor_name,created_at')
+      .order('created_at', { ascending: false })
+      .limit(8),
+  ])
+
+  const assignedSet = new Set((myMemberships ?? []).map(m => m.project_id))
+  const visibleProjects =
+    user.role === 'member'
+      ? (allProjects ?? []).filter(p => assignedSet.has(p.id))
+      : allProjects ?? []
+
+  // KPIs
+  const revenueThisMonth = (payments ?? [])
+    .filter(p => String(p.payment_date ?? '').startsWith(monthPrefix))
+    .reduce((sum, p) => sum + Number(p.amount || 0), 0)
+
+  const outstandingPayments = (invoices ?? [])
+    .filter(i => i.status !== 'Paid')
+    .reduce((sum, i) => sum + Math.max(0, Number(i.total || 0) - Number(i.amount_paid || 0)), 0)
+
+  const activeLeads = (leads ?? []).filter(l => l.stage !== 'won' && l.stage !== 'lost')
+  const pipelineValue = activeLeads.reduce((sum, l) => sum + Number(l.expected_value || 0), 0)
+  const totalLeadsCount = (leads ?? []).length
+  const wonLeadsCount = (leads ?? []).filter(l => l.stage === 'won').length
+  const conversionRate = totalLeadsCount ? Math.round((wonLeadsCount / totalLeadsCount) * 100) : 0
+
+  const activeProjectsCount = visibleProjects.filter(
+    p => p.status === 'Active' || p.status === 'In review'
+  ).length
+
+  const renewalsDue30 = (renewals ?? []).filter(r => {
+    if (r.status === 'cancelled') return false
+    const d = daysBetween(r.renewal_date)
+    return d !== null && d <= 30
+  })
+
+  // Charts: Revenue last 6 months
+  const monthBuckets: { key: string; label: string; value: number }[] = []
+  const now = new Date()
+  for (let i = 5; i >= 0; i--) {
+    const dt = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1))
+    const key = dt.toISOString().slice(0, 7)
+    const label = new Intl.DateTimeFormat('en-IN', { month: 'short', timeZone: 'UTC' }).format(dt)
+    const val = (payments ?? [])
+      .filter(p => String(p.payment_date ?? '').startsWith(key))
+      .reduce((s, p) => s + Number(p.amount || 0), 0)
+    monthBuckets.push({ key, label, value: val })
+  }
+
+  // Leads by source
+  const sourceCounts = new Map<string, number>()
+  for (const l of leads ?? []) {
+    const src = l.source || 'other'
+    sourceCounts.set(src, (sourceCounts.get(src) ?? 0) + 1)
+  }
+  const sourceData = Array.from(sourceCounts.entries()).map(([label, value]) => ({ label, value }))
+
+  // Projects by status
+  const projStatusMap = new Map<string, number>()
+  for (const p of visibleProjects) {
+    const st = p.status || 'Active'
+    projStatusMap.set(st, (projStatusMap.get(st) ?? 0) + 1)
+  }
+  const statusColors: Record<string, string> = {
+    Active: '#0f766e',
+    'In review': '#d97706',
+    'On hold': '#64748b',
+    Completed: '#16a34a',
+  }
+  const projectStatusData = Array.from(projStatusMap.entries()).map(([label, value]) => ({
+    label,
+    value,
+    color: statusColors[label] ?? '#0f766e',
+  }))
+
+  // Needs Attention items
+  const overdueInvoices = (invoices ?? []).filter(
+    i => i.status === 'Overdue' || (i.status !== 'Paid' && i.due_date && i.due_date < todayStr)
+  )
+  const staleLeads = activeLeads.filter(l => {
+    const ref = l.next_follow_up || l.created_at
+    const d = daysBetween(ref)
+    return d !== null && d <= -7
+  })
+  const overdueProjects = visibleProjects.filter(
+    p => p.status !== 'Completed' && p.deadline && p.deadline < todayStr
   )
 
-  const clients: CRMClient[] = (profileRows ?? []).map(c => {
-    const authUser = authMap.get(c.id)
-    const meta = (authUser?.user_metadata ?? {}) as Record<string, unknown>
-    const bannedUntil = (authUser as { banned_until?: string | null } | undefined)?.banned_until
-    return {
-      id: c.id,
-      name: c.name ?? 'Client',
-      email: c.email ?? authUser?.email ?? '',
-      company: typeof meta.company === 'string' ? meta.company : '',
-      phone: typeof meta.phone === 'string' ? meta.phone : '',
-      adminNote: typeof meta.admin_note === 'string' ? meta.admin_note : '',
-      lastSignInAt: authUser?.last_sign_in_at ?? null,
-      createdAt: authUser?.created_at ?? null,
-      isBanned: Boolean(bannedUntil && new Date(bannedUntil).getTime() > Date.now()),
-    }
-  })
+  const visibleReminders =
+    user.role === 'member'
+      ? (reminders ?? []).filter(r => r.assigned_to === user.id)
+      : reminders ?? []
 
-  const now = Date.now()
-  const projects: CRMProject[] = (projectRows ?? []).map(p => {
-    const sec = secretMap.get(p.id) ?? parseSecret(null)
-    const timer = getTimerStatus(sec, now)
-    return {
-      id: p.id,
-      client_id: p.client_id,
-      title: p.title,
-      status: p.status ?? 'Active',
-      progress: Number(p.progress ?? 0),
-      notes: p.notes ?? '',
-      prototypeUrl: sec.url,
-      timerEnabled: sec.timerEnabled,
-      timerMinutes: sec.timerMinutes,
-      timerStartedAt: sec.timerStartedAt,
-      timerExpired: timer.expired,
-      timerRemainingMinutes: timer.remainingMs !== null ? Math.ceil(timer.remainingMs / 60_000) : null,
-      created_at: p.created_at,
-    }
-  })
+  return (
+    <div>
+      <div className="page-head">
+        <div>
+          <h1>Dashboard</h1>
+          <p className="muted">Live overview of pipeline, projects, billing, and urgent follow-ups.</p>
+        </div>
+        <QuickActionBar canManageLeadsClients={isMgr} canManageInvoices={isAdmin} />
+      </div>
 
-  return <AdminCRM adminEmail={u.email} clients={clients} projects={projects} />
+      <section className="kpi-grid">
+        {isAdmin && (
+          <>
+            <div className="kpi">
+              <span className="muted">Revenue this month</span>
+              <strong>{formatINR(revenueThisMonth)}</strong>
+              <small className="muted">Recorded payments</small>
+            </div>
+            <div className="kpi">
+              <span className="muted">Outstanding payments</span>
+              <strong>{formatINR(outstandingPayments)}</strong>
+              <small className="muted">{overdueInvoices.length} overdue invoice(s)</small>
+            </div>
+          </>
+        )}
+
+        {isMgr && (
+          <>
+            <div className="kpi">
+              <span className="muted">Pipeline value</span>
+              <strong>{formatINR(pipelineValue)}</strong>
+              <small className="muted">{activeLeads.length} open leads</small>
+            </div>
+            <div className="kpi">
+              <span className="muted">Lead conversion rate</span>
+              <strong>{conversionRate}%</strong>
+              <small className="muted">
+                {wonLeadsCount} won of {totalLeadsCount}
+              </small>
+            </div>
+          </>
+        )}
+
+        <div className="kpi">
+          <span className="muted">Active projects</span>
+          <strong>{activeProjectsCount}</strong>
+          <small className="muted">{visibleProjects.length} total visible</small>
+        </div>
+
+        {isMgr && (
+          <div className="kpi">
+            <span className="muted">Renewals due (30d)</span>
+            <strong>{renewalsDue30.length}</strong>
+            <small className="muted">Domains, hosting &amp; retainers</small>
+          </div>
+        )}
+      </section>
+
+      <section className="grid charts-grid">
+        {isAdmin && <RevenueBarChart data={monthBuckets} />}
+        {isMgr && <HorizontalSourceChart title="Leads by source" data={sourceData} />}
+        <HorizontalSourceChart title="Projects by status" data={projectStatusData} />
+      </section>
+
+      <section className="grid two">
+        <div className="card">
+          <div className="row">
+            <h2>Needs attention</h2>
+            <span className="tag">
+              {overdueInvoices.length + staleLeads.length + overdueProjects.length + renewalsDue30.length} items
+            </span>
+          </div>
+
+          <div className="stack-list">
+            {overdueInvoices.map(inv => (
+              <Link key={inv.id} href="/admin/invoices" className="attention-item danger">
+                <div>
+                  <strong>Overdue invoice {inv.invoice_number}</strong>
+                  <small className="muted">
+                    Due {formatDate(inv.due_date)} • Balance{' '}
+                    {formatINR(Number(inv.total) - Number(inv.amount_paid || 0))}
+                  </small>
+                </div>
+                <span className="pill danger-pill">Overdue</span>
+              </Link>
+            ))}
+
+            {staleLeads.map(l => (
+              <Link key={l.id} href="/admin/leads" className="attention-item warn">
+                <div>
+                  <strong>Lead needs follow-up: {l.name}</strong>
+                  <small className="muted">
+                    {l.company || 'No company'} • Stage: {l.stage}
+                  </small>
+                </div>
+                <span className="pill warn">7+ days</span>
+              </Link>
+            ))}
+
+            {overdueProjects.map(p => (
+              <Link key={p.id} href={`/admin/projects/${p.id}`} className="attention-item warn">
+                <div>
+                  <strong>Project past deadline: {p.title}</strong>
+                  <small className="muted">Deadline was {formatDate(p.deadline)}</small>
+                </div>
+                <span className="pill warn">Late</span>
+              </Link>
+            ))}
+
+            {renewalsDue30.map(r => {
+              const d = daysBetween(r.renewal_date) ?? 0
+              return (
+                <Link key={r.id} href="/admin/renewals" className="attention-item">
+                  <div>
+                    <strong>
+                      {r.category}: {r.service_name}
+                    </strong>
+                    <small className="muted">
+                      Renews {formatDate(r.renewal_date)} ({d <= 0 ? 'due now' : `in ${d}d`})
+                    </small>
+                  </div>
+                  <span className="tag">{formatINR(r.cost)}</span>
+                </Link>
+              )
+            })}
+
+            {overdueInvoices.length === 0 &&
+              staleLeads.length === 0 &&
+              overdueProjects.length === 0 &&
+              renewalsDue30.length === 0 && (
+                <p className="muted">All clear — nothing urgent right now.</p>
+              )}
+          </div>
+        </div>
+
+        <div className="card">
+          <div className="row">
+            <h2>Follow-up tasks &amp; recent activity</h2>
+            <span className="muted">{visibleReminders.length} due</span>
+          </div>
+
+          <RemindersList
+            items={visibleReminders.map(r => ({
+              id: r.id,
+              title: r.title,
+              dueDate: formatDate(r.due_date),
+              completed: Boolean(r.completed),
+              entityType: r.entity_type,
+            }))}
+          />
+
+          <div className="divider" />
+          <h3>Recent activity</h3>
+          <div className="stack-list">
+            {(activities ?? []).slice(0, 5).map(a => (
+              <div key={a.id} className="activity-mini">
+                <strong>{a.title}</strong>
+                <small className="muted">
+                  {a.actor_name || 'System'} • {formatDate(a.created_at)}
+                </small>
+              </div>
+            ))}
+            {(activities ?? []).length === 0 && <p className="muted">No activity logged yet.</p>}
+          </div>
+        </div>
+      </section>
+    </div>
+  )
 }

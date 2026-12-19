@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation'
-import { admin, me, server } from '../../lib/sb'
+import { admin, isStaffRole, me, server } from '../../lib/sb'
 import { getTimerStatus, parseSecret } from '../../lib/secrets'
 import ClientPortal, { type ClientProject } from '../../components/ClientPortal'
 
@@ -8,17 +8,52 @@ export const dynamic = 'force-dynamic'
 export default async function Dashboard() {
   const u = await me()
   if (!u) redirect('/')
-  if (u.role === 'admin') redirect('/admin')
+  if (isStaffRole(u.role)) redirect('/admin')
 
+  const db = admin()
   const { data: projectRows } = await (await server())
     .from('projects')
-    .select('id,title,status,progress,notes,created_at')
+    .select('*')
     .order('created_at', { ascending: false })
 
   const ids = (projectRows ?? []).map(p => p.id)
-  const { data: secRows } = ids.length
-    ? await admin().from('project_secrets').select('project_id,prototype_url').in('project_id', ids)
-    : { data: [] as { project_id: string; prototype_url: string | null }[] }
+
+  const [
+    { data: secRows },
+    { data: milestoneRows },
+    { data: commentRows },
+    { data: fileRows },
+    { data: invoiceRows },
+    { data: renewalRows },
+    { data: activityRows },
+    { data: settings },
+  ] = await Promise.all([
+    ids.length
+      ? db.from('project_secrets').select('project_id,prototype_url').in('project_id', ids)
+      : Promise.resolve({ data: [] as { project_id: string; prototype_url: string | null }[] }),
+    ids.length
+      ? db.from('milestones').select('*').in('project_id', ids).order('position')
+      : Promise.resolve({ data: [] }),
+    ids.length
+      ? db
+          .from('comments')
+          .select('id,project_id,author_name,author_role,body,created_at')
+          .in('project_id', ids)
+          .eq('is_internal', false)
+          .order('created_at', { ascending: false })
+      : Promise.resolve({ data: [] }),
+    db.from('files').select('*').eq('client_id', u.id).order('created_at', { ascending: false }),
+    db.from('invoices').select('*').eq('client_id', u.id).order('issue_date', { ascending: false }),
+    db.from('renewals').select('*').eq('client_id', u.id).order('renewal_date'),
+    db
+      .from('activities')
+      .select('id,activity_type,title,body,created_at')
+      .eq('client_id', u.id)
+      .neq('activity_type', 'audit')
+      .order('created_at', { ascending: false })
+      .limit(20),
+    db.from('agency_settings').select('agency_name,upi_id,bank_name,bank_account_number,bank_ifsc').eq('id', 1).single(),
+  ])
 
   const secretMap = new Map(
     (secRows ?? []).map(x => [x.project_id, parseSecret(x.prototype_url)])
@@ -40,6 +75,9 @@ export default async function Dashboard() {
         id: p.id,
         title: p.title,
         status: p.status ?? 'Active',
+        service_type: p.service_type ?? 'website',
+        start_date: p.start_date ?? null,
+        deadline: p.deadline ?? null,
         progress: Number(p.progress ?? 0),
         notes: p.notes ?? '',
         hasPrototype: Boolean(sec.url),
@@ -52,5 +90,65 @@ export default async function Dashboard() {
     })
     .sort((a, b) => (rank[a.status] ?? 9) - (rank[b.status] ?? 9))
 
-  return <ClientPortal name={u.name} email={u.email} company={u.company} projects={projects} />
+  return (
+    <ClientPortal
+      name={u.name}
+      email={u.email}
+      company={u.company}
+      projects={projects}
+      milestones={(milestoneRows ?? []).map(m => ({
+        id: m.id,
+        project_id: m.project_id,
+        title: m.title,
+        description: m.description ?? '',
+        due_date: m.due_date ?? '',
+        status: m.status,
+        client_feedback: m.client_feedback ?? '',
+      }))}
+      comments={(commentRows ?? []).map(c => ({
+        id: c.id,
+        project_id: c.project_id,
+        author_name: c.author_name ?? 'XyvorA',
+        author_role: c.author_role ?? 'team',
+        body: c.body,
+        created_at: c.created_at ?? '',
+      }))}
+      files={(fileRows ?? []).map(f => ({
+        id: f.id,
+        project_id: f.project_id ?? null,
+        file_name: f.file_name,
+        category: f.category ?? 'deliverable',
+        size_bytes: Number(f.size_bytes ?? 0),
+        created_at: f.created_at ?? '',
+      }))}
+      invoices={(invoiceRows ?? []).map(i => ({
+        id: i.id,
+        invoice_number: i.invoice_number,
+        status: i.status,
+        issue_date: i.issue_date,
+        due_date: i.due_date,
+        total: Number(i.total ?? 0),
+        amount_paid: Number(i.amount_paid ?? 0),
+        payment_link: i.payment_link ?? '',
+        upi_link: i.upi_link ?? '',
+      }))}
+      renewals={(renewalRows ?? []).map(r => ({
+        id: r.id,
+        category: r.category,
+        service_name: r.service_name,
+        renewal_date: r.renewal_date,
+        cost: Number(r.cost ?? 0),
+        billing_cycle: r.billing_cycle,
+        status: r.status,
+      }))}
+      timeline={(activityRows ?? []).map(a => ({
+        id: a.id,
+        activity_type: a.activity_type,
+        title: a.title,
+        body: a.body ?? '',
+        created_at: a.created_at ?? '',
+      }))}
+      agencyUpiId={settings?.upi_id ?? ''}
+    />
+  )
 }
