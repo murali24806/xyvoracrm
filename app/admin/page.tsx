@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation'
 import { admin, isAdminRole, isManagerOrAdmin, isStaffRole, me } from '../../lib/sb'
 import { daysBetween, formatDate, formatINR } from '../../lib/format'
 import { DonutPieChart, RevenueBarChart } from '../../components/Charts'
+import RoleBannerSlider from '../../components/RoleBannerSlider'
 import { QuickActionBar, RemindersList } from '../../components/DashboardQuickActions'
 
 export const dynamic = 'force-dynamic'
@@ -186,6 +187,10 @@ export default async function AdminDashboardPage() {
         </div>
         <QuickActionBar canManageLeadsClients={isMgr} canManageInvoices={isAdmin} />
       </div>
+
+      {(user.role === 'manager' || user.role === 'member') && (
+        <RoleBannerSlider role={user.role} />
+      )}
 
       <section className="kpi-grid">
         {isAdmin && (
