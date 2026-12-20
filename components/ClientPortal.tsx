@@ -12,6 +12,7 @@ import { daysBetween, formatDate, formatDateTime, formatINR } from '../lib/forma
 import BrandLogo from './BrandLogo'
 import ClientBannerSlider from './ClientBannerSlider'
 import NavIcon from './NavIcon'
+import TimeGreeting from './TimeGreeting'
 import ViewButton from './ViewButton'
 import {
   ClientContractsTab,
@@ -446,7 +447,7 @@ export default function ClientPortal({
         {tab === 'projects' && (
           <>
             <div className="portal-hero">
-              <h1>Welcome{name ? `, ${name}` : ''}</h1>
+              <TimeGreeting name={name} fallback="there" />
               <p className="muted">
                 Track live progress, approve milestones, download deliverables, preview prototypes, and pay invoices securely.
               </p>

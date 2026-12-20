@@ -4,6 +4,7 @@ import { admin, isAdminRole, isManagerOrAdmin, isStaffRole, me } from '../../lib
 import { daysBetween, formatDate, formatINR } from '../../lib/format'
 import { DonutPieChart, RevenueBarChart } from '../../components/Charts'
 import RoleBannerSlider from '../../components/RoleBannerSlider'
+import TimeGreeting from '../../components/TimeGreeting'
 import { QuickActionBar, RemindersList } from '../../components/DashboardQuickActions'
 
 export const dynamic = 'force-dynamic'
@@ -182,7 +183,11 @@ export default async function AdminDashboardPage() {
     <div>
       <div className="page-head">
         <div>
-          <h1>Dashboard</h1>
+          {isAdmin ? (
+            <h1>Dashboard</h1>
+          ) : (
+            <TimeGreeting name={user.name} fallback={user.role === 'manager' ? 'Manager' : 'there'} />
+          )}
           <p className="muted">Live overview of pipeline, projects, billing, and urgent follow-ups.</p>
         </div>
         <QuickActionBar canManageLeadsClients={isMgr} canManageInvoices={isAdmin} />
