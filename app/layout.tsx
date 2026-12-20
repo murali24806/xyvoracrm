@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next'
+import PwaRegister from '../components/PwaRegister'
 import './globals.css'
 
 const SITE_URL =
@@ -13,6 +14,12 @@ export const metadata: Metadata = {
   description:
     'Official XyvorA Portal for clients, admins, designers, and developers. Sign in to track live project progress, approve milestones, preview prototypes, manage CRM tasks, and view invoices.',
   applicationName: 'XyvorA Portal',
+  manifest: '/manifest.json',
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'default',
+    title: 'XyvorA Portal',
+  },
   keywords: [
     'XyvorA',
     'XyvorA Portal',
@@ -60,6 +67,7 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
+  themeColor: '#1e3a5f',
 }
 
 const jsonLd = {
@@ -93,6 +101,7 @@ export default function Root({ children }: { children: React.ReactNode }) {
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
+        <PwaRegister />
         {children}
       </body>
     </html>
