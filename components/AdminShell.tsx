@@ -64,6 +64,9 @@ export default function AdminShell({
     setPendingHref(null)
     setMenuOpen(false)
     setSearchFocused(false)
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior })
+    }
   }, [pathname])
 
   useEffect(() => {

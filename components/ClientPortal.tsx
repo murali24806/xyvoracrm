@@ -260,6 +260,9 @@ export default function ClientPortal({
   function goTab(next: typeof tab, pushHistory = true) {
     setTab(next)
     setMenuOpen(false)
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior })
+    }
     if (pushHistory && typeof window !== 'undefined') {
       const nextHash = `#${next}`
       if (window.location.hash !== nextHash) {
@@ -440,37 +443,41 @@ export default function ClientPortal({
           </div>
         </header>
 
-        <div className="portal-hero">
-          <h1>Welcome{name ? `, ${name}` : ''}</h1>
-          <p className="muted">
-            Track live progress, approve milestones, download deliverables, preview prototypes, and pay invoices securely.
-          </p>
-        </div>
+        {tab === 'projects' && (
+          <>
+            <div className="portal-hero">
+              <h1>Welcome{name ? `, ${name}` : ''}</h1>
+              <p className="muted">
+                Track live progress, approve milestones, download deliverables, preview prototypes, and pay invoices securely.
+              </p>
+            </div>
 
-        <ClientBannerSlider onNavigate={next => goTab(next)} />
+            <ClientBannerSlider onNavigate={next => goTab(next)} />
 
-        <section className="kpi-grid">
-          <div className="kpi">
-            <span className="muted">Active projects</span>
-            <strong>{stats.activeCount}</strong>
-            <small className="muted">In progress or review</small>
-          </div>
-          <div className="kpi">
-            <span className="muted">Completed</span>
-            <strong>{stats.completed}</strong>
-            <small className="muted">{projects.length} total assigned</small>
-          </div>
-          <div className="kpi">
-            <span className="muted">Overall progress</span>
-            <strong>{stats.avg}%</strong>
-            <small className="muted">Current milestone average</small>
-          </div>
-          <div className="kpi">
-            <span className="muted">Balance due</span>
-            <strong>{formatINR(stats.outstanding)}</strong>
-            <small className="muted">{invoices.filter(i => i.status !== 'Paid').length} open invoice(s)</small>
-          </div>
-        </section>
+            <section className="kpi-grid">
+              <div className="kpi">
+                <span className="muted">Active projects</span>
+                <strong>{stats.activeCount}</strong>
+                <small className="muted">In progress or review</small>
+              </div>
+              <div className="kpi">
+                <span className="muted">Completed</span>
+                <strong>{stats.completed}</strong>
+                <small className="muted">{projects.length} total assigned</small>
+              </div>
+              <div className="kpi">
+                <span className="muted">Overall progress</span>
+                <strong>{stats.avg}%</strong>
+                <small className="muted">Current milestone average</small>
+              </div>
+              <div className="kpi">
+                <span className="muted">Balance due</span>
+                <strong>{formatINR(stats.outstanding)}</strong>
+                <small className="muted">{invoices.filter(i => i.status !== 'Paid').length} open invoice(s)</small>
+              </div>
+            </section>
+          </>
+        )}
 
         <div className="portal-main">
           {msState?.ok && <p className="ok-text">{msState.message}</p>}
@@ -487,7 +494,7 @@ export default function ClientPortal({
                   You have {invoices.filter(i => i.status !== 'Paid').length} open invoice(s). View your branded bill or pay via UPI.
                 </p>
               </div>
-              <button type="button" className="btn sm" onClick={() => setTab('invoices')}>
+              <button type="button" className="btn sm" onClick={() => goTab('invoices')}>
                 View &amp; Pay Invoices
               </button>
             </div>
