@@ -1,6 +1,6 @@
 'use client'
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { logout } from '../app/actions'
 import { roleLabel, type AppRole } from '../lib/roles'
@@ -52,6 +52,7 @@ export default function AdminShell({
   children: React.ReactNode
 }) {
   const pathname = usePathname()
+  const router = useRouter()
   const [menuOpen, setMenuOpen] = useState(false)
   const [pendingHref, setPendingHref] = useState<string | null>(null)
   const [query, setQuery] = useState('')
@@ -263,6 +264,23 @@ export default function AdminShell({
       <div className="portal-body full admin-portal-body">
         <header className="top-header admin-header">
           <div className="row compact header-left">
+            {pathname !== '/admin' && (
+              <button
+                type="button"
+                className="ghost sm back-btn"
+                onClick={() => {
+                  if (typeof window !== 'undefined' && window.history.length > 1) {
+                    router.back()
+                  } else {
+                    router.push('/admin')
+                  }
+                }}
+                aria-label="Go back"
+                title="Back"
+              >
+                ←
+              </button>
+            )}
             <button
               type="button"
               className="ghost sm menu-trigger"

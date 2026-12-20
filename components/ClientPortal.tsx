@@ -1,5 +1,5 @@
 'use client'
-import { useActionState, useMemo, useState } from 'react'
+import { useActionState, useEffect, useMemo, useState } from 'react'
 import {
   clientApproveMilestone,
   logout,
@@ -257,10 +257,44 @@ export default function ClientPortal({
     )
   }
 
-  function goTab(next: typeof tab) {
+  function goTab(next: typeof tab, pushHistory = true) {
     setTab(next)
     setMenuOpen(false)
+    if (pushHistory && typeof window !== 'undefined') {
+      const nextHash = `#${next}`
+      if (window.location.hash !== nextHash) {
+        window.history.pushState({ tab: next }, '', nextHash)
+      }
+    }
   }
+
+  useEffect(() => {
+    const validTabs = new Set([
+      'projects',
+      'invoices',
+      'files',
+      'contracts',
+      'renewals',
+      'timeline',
+      'support',
+      'profile',
+    ])
+    const syncFromHash = () => {
+      const h = window.location.hash.replace(/^#/, '')
+      if (validTabs.has(h)) {
+        setTab(h as typeof tab)
+      } else {
+        setTab('projects')
+      }
+    }
+    if (window.location.hash) {
+      syncFromHash()
+    } else {
+      window.history.replaceState({ tab: 'projects' }, '', '#projects')
+    }
+    window.addEventListener('popstate', syncFromHash)
+    return () => window.removeEventListener('popstate', syncFromHash)
+  }, [])
 
   return (
     <div className="portal-drawer-shell client-protected" onContextMenu={e => e.preventDefault()}>
@@ -351,6 +385,23 @@ export default function ClientPortal({
       <div className="portal-body full">
         <header className="top-header">
           <div className="row compact header-left">
+            {tab !== 'projects' && (
+              <button
+                type="button"
+                className="ghost sm back-btn"
+                onClick={() => {
+                  if (typeof window !== 'undefined' && window.history.length > 1) {
+                    window.history.back()
+                  } else {
+                    goTab('projects')
+                  }
+                }}
+                aria-label="Go back"
+                title="Back"
+              >
+                ←
+              </button>
+            )}
             <button
               type="button"
               className="ghost sm menu-trigger"

@@ -3216,6 +3216,14 @@ header.top-header {
   flex-shrink: 0;
 }
 
+.back-btn {
+  flex-shrink: 0;
+  padding: 0.34rem 0.6rem !important;
+  font-size: 1rem !important;
+  line-height: 1 !important;
+  font-weight: 700 !important;
+}
+
 .search-dropdown {
   max-height: 70vh;
   overflow-y: auto;
