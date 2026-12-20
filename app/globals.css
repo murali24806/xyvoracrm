@@ -661,12 +661,26 @@ button:focus-visible {
 .modal {
   position: fixed;
   inset: 0;
-  background: rgba(15, 23, 42, 0.55);
-  backdrop-filter: blur(4px);
+  background: rgba(10, 22, 38, 0.72);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   display: grid;
   place-items: center;
   padding: 1rem;
-  z-index: 50;
+  z-index: 200;
+}
+
+@media (max-width: 768px) {
+  .modal {
+    padding: 0;
+  }
+  .modal .frame {
+    width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+    border: 0;
+  }
 }
 
 .frame {

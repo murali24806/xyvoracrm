@@ -1,5 +1,6 @@
 'use client'
 import { useCallback, useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useRouter } from 'next/navigation'
 import { useCaptureGuard } from '../lib/useCaptureGuard'
 
@@ -112,14 +113,16 @@ export default function ViewButton({
       >
         {blocked ? 'Preview expired' : label}
       </button>
-      {open && (
-        <div
-          className="modal"
-          role="dialog"
-          aria-modal="true"
-          aria-label={title || 'Prototype preview'}
-          onClick={handleClose}
-        >
+      {open &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label={title || 'Prototype preview'}
+            onClick={handleClose}
+          >
           <div className="frame" onClick={e => e.stopPropagation()}>
             <div className="frame-bar">
               <div className="frame-title">
@@ -211,7 +214,8 @@ export default function ViewButton({
               </div>
             )}
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </>
   )
