@@ -3983,3 +3983,364 @@ textarea {
     width: 100%;
   }
 }
+
+
+/* ============================================================================
+   Donut / Pie Charts (Admin Dashboard)
+   ============================================================================ */
+
+.donut-layout {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  flex-wrap: wrap;
+  padding: 0.35rem 0;
+}
+
+.donut-svg-wrap {
+  position: relative;
+  width: 136px;
+  height: 136px;
+  flex-shrink: 0;
+  margin: 0 auto;
+}
+
+.donut-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.donut-seg {
+  transition: stroke-dasharray 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.donut-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  pointer-events: none;
+  padding: 0 18px;
+}
+
+.donut-center strong {
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.15;
+  word-break: break-word;
+}
+
+.donut-center small {
+  font-size: 0.7rem;
+  color: var(--mute);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.donut-legend {
+  flex: 1 1 150px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.donut-legend-row {
+  display: grid;
+  grid-template-columns: 10px 1fr auto auto;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.84rem;
+}
+
+.donut-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 99px;
+}
+
+.donut-lbl {
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.donut-val {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.donut-pct {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--acc-mid);
+  background: var(--acc-soft);
+  border-radius: 99px;
+  padding: 0.08rem 0.42rem;
+}
+
+.bar-chart.muted-empty {
+  opacity: 0.45;
+}
+
+.bar-fill.muted-bar {
+  background: #cbd5e1;
+}
+
+/* Vibrant subtle top accent line on KPI cards */
+.kpi {
+  position: relative;
+  overflow: hidden;
+}
+
+.kpi::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, #1e3a5f, #3b82f6);
+  opacity: 0.78;
+}
+
+.kpi:nth-child(2)::before {
+  background: linear-gradient(90deg, #f59e0b, #f97316);
+}
+
+.kpi:nth-child(3)::before {
+  background: linear-gradient(90deg, #0f766e, #14b8a6);
+}
+
+.kpi:nth-child(4)::before {
+  background: linear-gradient(90deg, #6366f1, #8b5cf6);
+}
+
+.kpi:nth-child(5)::before {
+  background: linear-gradient(90deg, #0284c7, #38bdf8);
+}
+
+.kpi:nth-child(6)::before {
+  background: linear-gradient(90deg, #047857, #10b981);
+}
+
+/* Keep KPIs crisp 2-column grid on mobile phones (no giant wall of single text cards) */
+@media (max-width: 768px) {
+  .kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 0.6rem;
+  }
+
+  .kpi {
+    padding: 0.78rem 0.82rem;
+    border-radius: 16px;
+  }
+
+  .kpi strong {
+    font-size: 1.18rem;
+  }
+
+  .kpi span.muted {
+    font-size: 0.76rem;
+  }
+
+  .kpi small {
+    font-size: 0.71rem;
+  }
+
+  .charts-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+
+/* ============================================================================
+   Client Portal Responsive Auto-Sliding Promo Banner Carousel
+   ============================================================================ */
+
+.banner-slider {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 20px;
+  margin-bottom: 1.25rem;
+  box-shadow: 0 14px 36px rgba(15, 33, 55, 0.16);
+}
+
+.banner-track {
+  display: flex;
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.banner-slide {
+  position: relative;
+  min-width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem;
+  padding: 2rem 3.2rem;
+  color: #ffffff;
+  overflow: hidden;
+}
+
+.banner-glow {
+  position: absolute;
+  width: 280px;
+  height: 280px;
+  right: -60px;
+  top: -80px;
+  border-radius: 99px;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.22) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+.banner-copy {
+  position: relative;
+  z-index: 2;
+  max-width: 620px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.banner-badge {
+  align-self: flex-start;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding: 0.22rem 0.68rem;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  backdrop-filter: blur(8px);
+}
+
+.banner-copy h2 {
+  color: #ffffff;
+  font-size: clamp(1.2rem, 2.6vw, 1.68rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  margin: 0;
+}
+
+.banner-copy p {
+  color: rgba(241, 247, 255, 0.9);
+  font-size: 0.92rem;
+  line-height: 1.5;
+  margin: 0;
+}
+
+.banner-cta {
+  position: relative;
+  z-index: 2;
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.95);
+  color: #1e3a5f;
+  border: 0;
+  border-radius: 12px;
+  padding: 0.68rem 1.25rem;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 8px 20px rgba(10, 22, 38, 0.2);
+  transition: transform 0.16s ease, background-color 0.16s ease;
+}
+
+.banner-cta:hover {
+  background: #ffffff;
+  transform: translateY(-2px);
+}
+
+.banner-arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 34px;
+  height: 34px;
+  border-radius: 99px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(15, 33, 55, 0.28);
+  backdrop-filter: blur(8px);
+  color: #ffffff;
+  font-size: 1.35rem;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 3;
+  transition: background-color 0.16s ease;
+}
+
+.banner-arrow:hover {
+  background: rgba(15, 33, 55, 0.5);
+}
+
+.banner-arrow.prev {
+  left: 0.6rem;
+}
+
+.banner-arrow.next {
+  right: 0.6rem;
+}
+
+.banner-dots {
+  position: absolute;
+  bottom: 0.65rem;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 0.4rem;
+  z-index: 3;
+}
+
+.banner-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 99px;
+  border: 0;
+  padding: 0;
+  background: rgba(255, 255, 255, 0.45);
+  cursor: pointer;
+  transition: width 0.22s ease, background-color 0.22s ease;
+}
+
+.banner-dot.active {
+  width: 24px;
+  background: #ffffff;
+}
+
+@media (max-width: 720px) {
+  .banner-slider {
+    border-radius: 16px;
+  }
+
+  .banner-slide {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 1.35rem 1.25rem 2.3rem;
+    gap: 0.85rem;
+  }
+
+  .banner-copy p {
+    font-size: 0.84rem;
+  }
+
+  .banner-cta {
+    padding: 0.56rem 1.05rem;
+    font-size: 0.83rem;
+  }
+
+  .banner-arrow {
+    display: none;
+  }
+}

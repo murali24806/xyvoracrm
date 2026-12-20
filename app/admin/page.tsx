@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { admin, isAdminRole, isManagerOrAdmin, isStaffRole, me } from '../../lib/sb'
 import { daysBetween, formatDate, formatINR } from '../../lib/format'
-import { HorizontalSourceChart, RevenueBarChart } from '../../components/Charts'
+import { DonutPieChart, RevenueBarChart } from '../../components/Charts'
 import { QuickActionBar, RemindersList } from '../../components/DashboardQuickActions'
 
 export const dynamic = 'force-dynamic'
@@ -240,9 +240,30 @@ export default async function AdminDashboardPage() {
       </section>
 
       <section className="grid charts-grid">
+        {isAdmin && (
+          <DonutPieChart
+            title="Billing breakdown"
+            centerLabel="Total"
+            formatValue={v => formatINR(v)}
+            data={[
+              { label: 'Paid', value: totalProjectPaid, color: '#10b981' },
+              { label: 'Pending', value: outstandingPayments, color: '#f59e0b' },
+            ]}
+          />
+        )}
+        <DonutPieChart
+          title="Projects by status"
+          centerLabel="Projects"
+          data={projectStatusData}
+        />
+        {isMgr && (
+          <DonutPieChart
+            title="Leads by source"
+            centerLabel="Leads"
+            data={sourceData}
+          />
+        )}
         {isAdmin && <RevenueBarChart data={monthBuckets} />}
-        {isMgr && <HorizontalSourceChart title="Leads by source" data={sourceData} />}
-        <HorizontalSourceChart title="Projects by status" data={projectStatusData} />
       </section>
 
       {isAdmin && projectBilling.length > 0 && (

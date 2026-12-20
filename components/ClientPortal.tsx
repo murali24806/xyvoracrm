@@ -10,6 +10,7 @@ import {
 } from '../app/actions'
 import { daysBetween, formatDate, formatDateTime, formatINR } from '../lib/format'
 import BrandLogo from './BrandLogo'
+import ClientBannerSlider from './ClientBannerSlider'
 import NavIcon from './NavIcon'
 import ViewButton from './ViewButton'
 import {
@@ -394,6 +395,8 @@ export default function ClientPortal({
             Track live progress, approve milestones, download deliverables, preview prototypes, and pay invoices securely.
           </p>
         </div>
+
+        <ClientBannerSlider onNavigate={next => goTab(next)} />
 
         <section className="kpi-grid">
           <div className="kpi">
