@@ -10,6 +10,7 @@ import {
 } from '../app/actions'
 import { daysBetween, formatDate, formatDateTime, formatINR } from '../lib/format'
 import BrandLogo from './BrandLogo'
+import NavIcon from './NavIcon'
 import ViewButton from './ViewButton'
 import {
   ClientContractsTab,
@@ -297,30 +298,46 @@ export default function ClientPortal({
         </div>
 
         <span className="portal-sidebar-title">Menu</span>
-        <nav className="portal-side-nav">
-          <button type="button" className={tab === 'projects' ? 'nav-pill side-pill active' : 'nav-pill side-pill'} onClick={() => goTab('projects')}>
-            Projects ({projects.length})
+        <nav className="portal-side-nav ios-nav-group">
+          <button type="button" className={tab === 'projects' ? 'nav-pill side-pill ios-nav-item active' : 'nav-pill side-pill ios-nav-item'} onClick={() => goTab('projects')}>
+            <NavIcon name="projects" active={tab === 'projects'} />
+            <span className="ios-nav-label">Projects ({projects.length})</span>
+            {tab !== 'projects' && <span className="ios-chevron" aria-hidden="true">›</span>}
           </button>
-          <button type="button" className={tab === 'invoices' ? 'nav-pill side-pill active' : 'nav-pill side-pill'} onClick={() => goTab('invoices')}>
-            Invoices ({invoices.length})
+          <button type="button" className={tab === 'invoices' ? 'nav-pill side-pill ios-nav-item active' : 'nav-pill side-pill ios-nav-item'} onClick={() => goTab('invoices')}>
+            <NavIcon name="invoices" active={tab === 'invoices'} />
+            <span className="ios-nav-label">Invoices ({invoices.length})</span>
+            {tab !== 'invoices' && <span className="ios-chevron" aria-hidden="true">›</span>}
           </button>
-          <button type="button" className={tab === 'files' ? 'nav-pill side-pill active' : 'nav-pill side-pill'} onClick={() => goTab('files')}>
-            Files ({files.length})
+          <button type="button" className={tab === 'files' ? 'nav-pill side-pill ios-nav-item active' : 'nav-pill side-pill ios-nav-item'} onClick={() => goTab('files')}>
+            <NavIcon name="files" active={tab === 'files'} />
+            <span className="ios-nav-label">Files ({files.length})</span>
+            {tab !== 'files' && <span className="ios-chevron" aria-hidden="true">›</span>}
           </button>
-          <button type="button" className={tab === 'contracts' ? 'nav-pill side-pill active' : 'nav-pill side-pill'} onClick={() => goTab('contracts')}>
-            Contracts ({contracts.length})
+          <button type="button" className={tab === 'contracts' ? 'nav-pill side-pill ios-nav-item active' : 'nav-pill side-pill ios-nav-item'} onClick={() => goTab('contracts')}>
+            <NavIcon name="contracts" active={tab === 'contracts'} />
+            <span className="ios-nav-label">Agreements ({contracts.length})</span>
+            {tab !== 'contracts' && <span className="ios-chevron" aria-hidden="true">›</span>}
           </button>
-          <button type="button" className={tab === 'renewals' ? 'nav-pill side-pill active' : 'nav-pill side-pill'} onClick={() => goTab('renewals')}>
-            Renewals ({renewals.length})
+          <button type="button" className={tab === 'renewals' ? 'nav-pill side-pill ios-nav-item active' : 'nav-pill side-pill ios-nav-item'} onClick={() => goTab('renewals')}>
+            <NavIcon name="renewals" active={tab === 'renewals'} />
+            <span className="ios-nav-label">Renewals ({renewals.length})</span>
+            {tab !== 'renewals' && <span className="ios-chevron" aria-hidden="true">›</span>}
           </button>
-          <button type="button" className={tab === 'timeline' ? 'nav-pill side-pill active' : 'nav-pill side-pill'} onClick={() => goTab('timeline')}>
-            Timeline
+          <button type="button" className={tab === 'timeline' ? 'nav-pill side-pill ios-nav-item active' : 'nav-pill side-pill ios-nav-item'} onClick={() => goTab('timeline')}>
+            <NavIcon name="timeline" active={tab === 'timeline'} />
+            <span className="ios-nav-label">Timeline</span>
+            {tab !== 'timeline' && <span className="ios-chevron" aria-hidden="true">›</span>}
           </button>
-          <button type="button" className={tab === 'support' ? 'nav-pill side-pill active' : 'nav-pill side-pill'} onClick={() => goTab('support')}>
-            Support
+          <button type="button" className={tab === 'support' ? 'nav-pill side-pill ios-nav-item active' : 'nav-pill side-pill ios-nav-item'} onClick={() => goTab('support')}>
+            <NavIcon name="support" active={tab === 'support'} />
+            <span className="ios-nav-label">Support</span>
+            {tab !== 'support' && <span className="ios-chevron" aria-hidden="true">›</span>}
           </button>
-          <button type="button" className={tab === 'profile' ? 'nav-pill side-pill active' : 'nav-pill side-pill'} onClick={() => goTab('profile')}>
-            Profile
+          <button type="button" className={tab === 'profile' ? 'nav-pill side-pill ios-nav-item active' : 'nav-pill side-pill ios-nav-item'} onClick={() => goTab('profile')}>
+            <NavIcon name="profile" active={tab === 'profile'} />
+            <span className="ios-nav-label">Profile</span>
+            {tab !== 'profile' && <span className="ios-chevron" aria-hidden="true">›</span>}
           </button>
         </nav>
 

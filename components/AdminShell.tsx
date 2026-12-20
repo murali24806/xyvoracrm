@@ -6,32 +6,34 @@ import { logout } from '../app/actions'
 import { roleLabel, type AppRole } from '../lib/roles'
 import type { SearchHit } from '../app/api/search/route'
 import BrandLogo from './BrandLogo'
+import NavIcon, { type NavIconName } from './NavIcon'
 import NotificationBell from './NotificationBell'
 
 type NavItem = {
   href: string
   label: string
+  icon: NavIconName
   keywords: string
   roles: AppRole[]
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { href: '/admin', label: 'Dashboard', keywords: 'home overview kpi revenue pending payments charts summary', roles: ['admin', 'manager', 'member'] },
-  { href: '/admin/my-tasks', label: 'My Tasks', keywords: 'todo kanban board checklist assigned work subtasks', roles: ['admin', 'manager', 'member'] },
-  { href: '/admin/leads', label: 'Leads', keywords: 'pipeline crm prospects inquiries deals kanban follow up', roles: ['admin', 'manager'] },
-  { href: '/admin/clients', label: 'Clients', keywords: 'customers accounts companies gst contact profile invite', roles: ['admin', 'manager'] },
-  { href: '/admin/projects', label: 'Projects', keywords: 'website branding reels seo milestones deliverables prototype value split', roles: ['admin', 'manager', 'member'] },
-  { href: '/admin/tickets', label: 'Tickets', keywords: 'support helpdesk issues bugs requests messages', roles: ['admin', 'manager', 'member'] },
-  { href: '/admin/invoices', label: 'Invoices & AI Quote', keywords: 'bills billing payment gst quotation letter quote upi pdf email', roles: ['admin'] },
-  { href: '/admin/expenses', label: 'Expenses & Profit', keywords: 'costs spending net profit finance margin', roles: ['admin'] },
-  { href: '/admin/contracts', label: 'Contracts', keywords: 'agreement proposal e-sign signature legal terms', roles: ['admin', 'manager'] },
-  { href: '/admin/time', label: 'Time Logs', keywords: 'hours timer tracking timesheet billable', roles: ['admin', 'manager', 'member'] },
-  { href: '/admin/calendar', label: 'Calendar', keywords: 'schedule dates deadlines events month agenda reminders', roles: ['admin', 'manager', 'member'] },
-  { href: '/admin/renewals', label: 'Renewals', keywords: 'domain hosting ssl maintenance retainer expiry', roles: ['admin', 'manager'] },
-  { href: '/admin/team', label: 'Team', keywords: 'staff members roles developer designer invite permissions', roles: ['admin'] },
-  { href: '/admin/reports', label: 'Reports', keywords: 'analytics export csv excel revenue stats lifetime value', roles: ['admin'] },
-  { href: '/admin/settings', label: 'Settings', keywords: 'agency profile logo bank upi gst audit log config', roles: ['admin'] },
-  { href: '/admin/profile', label: 'My Profile', keywords: 'account photo avatar password personal details', roles: ['admin', 'manager', 'member'] },
+  { href: '/admin', label: 'Dashboard', icon: 'dashboard', keywords: 'home overview kpi revenue pending payments charts summary', roles: ['admin', 'manager', 'member'] },
+  { href: '/admin/my-tasks', label: 'Tasks & To-Do', icon: 'tasks', keywords: 'my tasks todo kanban board checklist assigned work subtasks', roles: ['admin', 'manager', 'member'] },
+  { href: '/admin/leads', label: 'Leads', icon: 'leads', keywords: 'pipeline crm prospects inquiries deals kanban follow up', roles: ['admin', 'manager'] },
+  { href: '/admin/clients', label: 'Clients', icon: 'clients', keywords: 'customers accounts companies gst contact profile invite', roles: ['admin', 'manager'] },
+  { href: '/admin/projects', label: 'Projects', icon: 'projects', keywords: 'website branding reels seo milestones deliverables prototype value split', roles: ['admin', 'manager', 'member'] },
+  { href: '/admin/tickets', label: 'Support Requests', icon: 'tickets', keywords: 'tickets support helpdesk issues bugs requests messages', roles: ['admin', 'manager', 'member'] },
+  { href: '/admin/invoices', label: 'Invoices & Quotes', icon: 'invoices', keywords: 'ai quote bills billing payment gst quotation letter quote upi pdf email', roles: ['admin'] },
+  { href: '/admin/expenses', label: 'Expenses', icon: 'expenses', keywords: 'costs spending net profit finance margin', roles: ['admin'] },
+  { href: '/admin/contracts', label: 'Agreements', icon: 'contracts', keywords: 'contracts agreement proposal e-sign signature legal terms', roles: ['admin', 'manager'] },
+  { href: '/admin/time', label: 'Work Hours', icon: 'time', keywords: 'time logs hours timer tracking timesheet billable', roles: ['admin', 'manager', 'member'] },
+  { href: '/admin/calendar', label: 'Calendar', icon: 'calendar', keywords: 'schedule dates deadlines events month agenda reminders', roles: ['admin', 'manager', 'member'] },
+  { href: '/admin/renewals', label: 'Renewals', icon: 'renewals', keywords: 'domain hosting ssl maintenance retainer expiry', roles: ['admin', 'manager'] },
+  { href: '/admin/team', label: 'Team', icon: 'team', keywords: 'staff members roles developer designer invite permissions', roles: ['admin'] },
+  { href: '/admin/reports', label: 'Reports', icon: 'reports', keywords: 'analytics export csv excel revenue stats lifetime value', roles: ['admin'] },
+  { href: '/admin/settings', label: 'Settings', icon: 'settings', keywords: 'agency profile logo bank upi gst audit log config', roles: ['admin'] },
+  { href: '/admin/profile', label: 'My Profile', icon: 'profile', keywords: 'account photo avatar password personal details', roles: ['admin', 'manager', 'member'] },
 ]
 
 export default function AdminShell({
@@ -156,7 +158,7 @@ export default function AdminShell({
         </div>
 
         <span className="portal-sidebar-title">Menu</span>
-        <nav className="portal-side-nav">
+        <nav className="portal-side-nav ios-nav-group">
           {visibleNav.map(item => {
             const isCurrent =
               item.href === '/admin'
@@ -172,9 +174,11 @@ export default function AdminShell({
                   if (!isCurrent) setPendingHref(item.href)
                   setMenuOpen(false)
                 }}
-                className={active ? 'nav-pill side-pill active' : 'nav-pill side-pill'}
+                className={active ? 'nav-pill side-pill ios-nav-item active' : 'nav-pill side-pill ios-nav-item'}
               >
-                {item.label}
+                <NavIcon name={item.icon} active={active} />
+                <span className="ios-nav-label">{item.label}</span>
+                {!active && <span className="ios-chevron" aria-hidden="true">›</span>}
               </Link>
             )
           })}
