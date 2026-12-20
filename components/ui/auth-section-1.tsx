@@ -40,9 +40,9 @@ export default function AuthSectionOne() {
             </div>
 
             <div className="auth-heading">
-              <h1>Sign in</h1>
+              <h1>XyvorA Portal</h1>
               <p className="muted">
-                Access your XyvorA client portal, prototypes, milestones &amp; invoices.
+                Sign in to your XyvorA client, admin &amp; designer portal for projects, prototypes, milestones &amp; invoices.
               </p>
             </div>
 
