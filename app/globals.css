@@ -3416,7 +3416,6 @@ body {
     radial-gradient(circle at 92% 8%, rgba(48, 94, 140, 0.14) 0%, transparent 40%),
     radial-gradient(circle at 50% 95%, rgba(30, 58, 95, 0.10) 0%, transparent 48%),
     var(--bg);
-  background-attachment: fixed;
 }
 
 .card,
@@ -3880,12 +3879,12 @@ textarea {
     radial-gradient(circle at 75% 80%, rgba(30, 58, 95, 0.16) 0%, transparent 52%),
     #f1f5fa;
   opacity: 1;
-  transition: opacity 0.4s ease, transform 0.4s ease;
+  will-change: opacity;
+  transition: opacity 0.35s ease;
 }
 
 .app-splash.leaving {
   opacity: 0;
-  transform: scale(1.04);
   pointer-events: none;
 }
 

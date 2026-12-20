@@ -13,8 +13,8 @@ export default function AppSplash() {
       return
     }
     setVisible(true)
-    const t1 = setTimeout(() => setLeaving(true), 1050)
-    const t2 = setTimeout(() => setVisible(false), 1450)
+    const t1 = setTimeout(() => setLeaving(true), 850)
+    const t2 = setTimeout(() => setVisible(false), 1220)
     return () => {
       clearTimeout(t1)
       clearTimeout(t2)
