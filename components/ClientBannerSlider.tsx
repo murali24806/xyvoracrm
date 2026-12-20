@@ -58,7 +58,7 @@ export default function ClientBannerSlider({
     if (paused) return
     const id = window.setInterval(() => {
       setIndex(prev => (prev + 1) % SLIDES.length)
-    }, 4500)
+    }, 2500)
     return () => window.clearInterval(id)
   }, [paused])
 
