@@ -157,6 +157,74 @@ export default function AdminShell({
           </button>
         </div>
 
+        <div className="global-search drawer-search">
+          <svg
+            className="drawer-search-icon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="11" cy="11" r="7" />
+            <path d="m20 20-3.5-3.5" />
+          </svg>
+          <input
+            type="search"
+            value={query}
+            onFocus={() => setSearchFocused(true)}
+            onBlur={() => setTimeout(() => setSearchFocused(false), 180)}
+            onKeyDown={e => {
+              if (e.key === 'Escape') {
+                setQuery('')
+                setSearchFocused(false)
+              }
+            }}
+            onChange={e => {
+              setQuery(e.target.value)
+              setSearchFocused(true)
+            }}
+            placeholder="Search pages & content..."
+            aria-label="Global search"
+          />
+          {searchFocused && trimmedQ.length >= 1 && (
+            <div className="search-dropdown drawer-search-dropdown">
+              {combinedHits.length === 0 ? (
+                <div className="search-empty">
+                  {searching ? 'Searching...' : `No matches for "${query}"`}
+                </div>
+              ) : (
+                <>
+                  {combinedHits.map(hit => (
+                    <Link
+                      key={`${hit.kind}-${hit.id}`}
+                      href={hit.href}
+                      className="search-hit"
+                      onMouseDown={e => e.preventDefault()}
+                      onClick={() => {
+                        setQuery('')
+                        setSearchFocused(false)
+                        setMenuOpen(false)
+                      }}
+                    >
+                      <span className="tag">{hit.kind}</span>
+                      <div>
+                        <strong>{hit.title}</strong>
+                        <small className="muted">{hit.subtitle}</small>
+                      </div>
+                    </Link>
+                  ))}
+                  {searching && (
+                    <div className="search-empty">Checking page content...</div>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+        </div>
+
         <span className="portal-sidebar-title">Menu</span>
         <nav className="portal-side-nav ios-nav-group">
           {visibleNav.map(item => {
@@ -213,60 +281,6 @@ export default function AdminShell({
               <BrandLogo size="sm" />
             </button>
             <span className="pill hide-sm">{roleLabel(role)}</span>
-          </div>
-
-          <div className="global-search">
-            <input
-              type="search"
-              value={query}
-              onFocus={() => setSearchFocused(true)}
-              onBlur={() => setTimeout(() => setSearchFocused(false), 180)}
-              onKeyDown={e => {
-                if (e.key === 'Escape') {
-                  setQuery('')
-                  setSearchFocused(false)
-                }
-              }}
-              onChange={e => {
-                setQuery(e.target.value)
-                setSearchFocused(true)
-              }}
-              placeholder="Search pages & content..."
-              aria-label="Global search"
-            />
-            {searchFocused && trimmedQ.length >= 1 && (
-              <div className="search-dropdown">
-                {combinedHits.length === 0 ? (
-                  <div className="search-empty">
-                    {searching ? 'Searching...' : `No matches for "${query}"`}
-                  </div>
-                ) : (
-                  <>
-                    {combinedHits.map(hit => (
-                      <Link
-                        key={`${hit.kind}-${hit.id}`}
-                        href={hit.href}
-                        className="search-hit"
-                        onMouseDown={e => e.preventDefault()}
-                        onClick={() => {
-                          setQuery('')
-                          setSearchFocused(false)
-                        }}
-                      >
-                        <span className="tag">{hit.kind}</span>
-                        <div>
-                          <strong>{hit.title}</strong>
-                          <small className="muted">{hit.subtitle}</small>
-                        </div>
-                      </Link>
-                    ))}
-                    {searching && (
-                      <div className="search-empty">Checking page content...</div>
-                    )}
-                  </>
-                )}
-              </div>
-            )}
           </div>
 
           <div className="row compact header-actions">
