@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next'
+import AppSplash from '../components/AppSplash'
 import PwaRegister from '../components/PwaRegister'
 import './globals.css'
 
@@ -101,6 +102,7 @@ export default function Root({ children }: { children: React.ReactNode }) {
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
+        <AppSplash />
         <PwaRegister />
         {children}
       </body>

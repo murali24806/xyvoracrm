@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "in.co.xyvora.portal.twa",
+      "sha256_cert_fingerprints": [
+        "EE:66:1A:5B:CC:74:0B:2B:EA:08:9E:16:46:6B:1C:39:41:E5:91:E1:3D:01:39:40:C1:B8:D2:39:A5:03:82:08"
+      ]
+    }
+  }
+]
