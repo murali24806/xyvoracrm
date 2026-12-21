@@ -166,11 +166,14 @@ export async function GET(req: NextRequest) {
   // Tasks & Tickets (all staff roles)
   await Promise.all([
     runSafe(async () => {
-      const { data } = await db
+      let taskQuery = db
         .from('tasks')
         .select('id,title,status,priority,project_id')
         .or(`title.ilike.${pattern},status.ilike.${pattern},priority.ilike.${pattern}`)
-        .limit(5)
+      if (!isManagerOrAdmin(user.role)) {
+        taskQuery = taskQuery.eq('assignee_id', user.id)
+      }
+      const { data } = await taskQuery.limit(5)
       for (const t of data ?? []) {
         results.push({
           kind: 'task',

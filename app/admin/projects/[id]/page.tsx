@@ -83,7 +83,10 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
         status: m.status,
         client_feedback: m.client_feedback ?? '',
       }))}
-      tasks={(tasks ?? []).map(t => ({
+      tasks={(isManagerOrAdmin(user.role)
+        ? tasks ?? []
+        : (tasks ?? []).filter(t => t.assignee_id === user.id)
+      ).map(t => ({
         id: t.id,
         title: t.title,
         priority: t.priority,

@@ -30,9 +30,7 @@ export default async function MyTasksPage() {
     .map(s => ({ id: s.id, name: s.name || 'Member' }))
   const tasks = canManageTasks
     ? allTasks ?? []
-    : (allTasks ?? []).filter(
-        t => t.assignee_id === user.id || assignedProjectIds.has(t.project_id)
-      )
+    : (allTasks ?? []).filter(t => t.assignee_id === user.id)
   const todos = canManageTasks
     ? allTodos ?? []
     : (allTodos ?? []).filter(t => t.assigned_to === user.id)

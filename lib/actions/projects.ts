@@ -162,8 +162,13 @@ export async function addTask(_: ActionState, f: FormData): Promise<ActionState>
 export async function updateTaskStatus(taskId: string, status: string): Promise<{ ok: boolean }> {
   const actor = await requireStaff()
   const db = admin()
-  const { data: t } = await db.from('tasks').select('project_id').eq('id', taskId).single()
+  const { data: t } = await db
+    .from('tasks')
+    .select('project_id,assignee_id')
+    .eq('id', taskId)
+    .single()
   if (!t) return { ok: false }
+  if (actor.role === 'member' && t.assignee_id !== actor.id) return { ok: false }
   if (!(await ensureMemberHasProject(actor.id, actor.role, t.project_id))) return { ok: false }
 
   await db.from('tasks').update({ status }).eq('id', taskId)
