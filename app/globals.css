@@ -4385,60 +4385,126 @@ textarea {
   font-weight: 500;
 }
 
-/* Compact animated XyvorA logo shown ONLY while a page is actively loading */
-.logo-loader {
+/* Centered, eye-catching XyvorA logo animation shown while a page loads */
+.logo-loader-center {
+  min-height: 56dvh;
+  width: 100%;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 0.75rem;
-  padding: 0.25rem 0 1rem;
+  justify-content: center;
+  gap: 1.15rem;
+}
+
+.logo-loader-stage {
+  position: relative;
+  width: 104px;
+  height: 104px;
+  display: grid;
+  place-items: center;
+}
+
+.logo-loader-aura {
+  position: absolute;
+  inset: 4px;
+  border-radius: 30px;
+  background: radial-gradient(circle, rgba(59, 130, 246, 0.28) 0%, rgba(30, 58, 95, 0.08) 60%, transparent 78%);
+  filter: blur(8px);
+  animation: auraBreath 1.8s ease-in-out infinite;
 }
 
 .logo-loader-badge {
   position: relative;
-  width: 38px;
-  height: 38px;
-  border-radius: 11px;
-  background: #ffffff;
+  z-index: 2;
+  width: 74px;
+  height: 74px;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.98);
   display: grid;
   place-items: center;
-  box-shadow: 0 6px 16px rgba(30, 58, 95, 0.14);
-  flex-shrink: 0;
-  animation: miniLogoFloat 1.1s ease-in-out infinite alternate;
+  box-shadow:
+    0 18px 40px rgba(30, 58, 95, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 1);
+  animation: logoCenterFloat 1.6s cubic-bezier(0.37, 0, 0.63, 1) infinite;
 }
 
 .logo-loader-badge img {
-  width: 26px;
-  height: 26px;
+  width: 50px;
+  height: 50px;
   object-fit: contain;
-  border-radius: 6px;
+  border-radius: 12px;
 }
 
 .logo-loader-ring {
   position: absolute;
-  inset: -4px;
-  border-radius: 14px;
-  border: 2px solid rgba(30, 58, 95, 0.22);
-  animation: miniLogoPulse 1.15s ease-out infinite;
+  inset: 14px;
+  border-radius: 24px;
+  border: 2px solid rgba(48, 94, 140, 0.35);
+  animation: ringExpand 1.9s cubic-bezier(0.16, 1, 0.3, 1) infinite;
 }
 
-.logo-loader-text {
-  font-size: 0.9rem;
-  font-weight: 600;
-  color: var(--acc);
+.logo-loader-ring.r2 {
+  animation-delay: 0.95s;
 }
 
-@keyframes miniLogoFloat {
-  from { transform: scale(0.95); }
-  to { transform: scale(1.04); }
+.logo-loader-bar {
+  width: 92px;
+  height: 4px;
+  border-radius: 99px;
+  background: rgba(30, 58, 95, 0.12);
+  overflow: hidden;
+  position: relative;
 }
 
-@keyframes miniLogoPulse {
+.logo-loader-bar i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 42%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #1e3a5f, #3b82f6, #1e3a5f);
+  animation: barGlide 1.25s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes logoCenterFloat {
+  0%, 100% {
+    transform: translateY(0) scale(0.96);
+  }
+  50% {
+    transform: translateY(-6px) scale(1.04);
+  }
+}
+
+@keyframes auraBreath {
+  0%, 100% {
+    opacity: 0.55;
+    transform: scale(0.9);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.18);
+  }
+}
+
+@keyframes ringExpand {
   0% {
-    opacity: 0.75;
+    opacity: 0.8;
     transform: scale(0.95);
   }
   100% {
     opacity: 0;
-    transform: scale(1.22);
+    transform: scale(1.65);
+  }
+}
+
+@keyframes barGlide {
+  0% {
+    left: -45%;
+  }
+  100% {
+    left: 105%;
   }
 }
