@@ -1,13 +1,14 @@
-// Secure Service Worker for XyvorA Portal PWA.
-// Caches ONLY the public offline fallback page & app icon.
-// Never caches authenticated HTML, API, invoice, or dashboard data.
+// Fast, secure Service Worker for XyvorA Portal PWA.
+// - Caches immutable hashed Next.js static assets (/_next/static/*) & app icons for fast repeat launches.
+// - Never caches authenticated HTML, API, invoice, or dashboard data.
 
-const CACHE_NAME = 'xyvora-offline-v1'
-const OFFLINE_ASSETS = ['/offline.html', '/icons/icon-192.png']
+const STATIC_CACHE = 'xyvora-static-v2'
+const OFFLINE_CACHE = 'xyvora-offline-v2'
+const OFFLINE_ASSETS = ['/offline.html', '/icons/icon-192.png', '/logo.png']
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(OFFLINE_ASSETS)).catch(() => {})
+    caches.open(OFFLINE_CACHE).then((cache) => cache.addAll(OFFLINE_ASSETS)).catch(() => {})
   )
   self.skipWaiting()
 })
@@ -17,30 +18,48 @@ self.addEventListener('activate', (event) => {
     caches
       .keys()
       .then((keys) =>
-        Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+        Promise.all(
+          keys
+            .filter((k) => k !== STATIC_CACHE && k !== OFFLINE_CACHE)
+            .map((k) => caches.delete(k))
+        )
       )
       .then(() => self.clients.claim())
   )
 })
 
 self.addEventListener('fetch', (event) => {
-  if (event.request.method !== 'GET') return
+  const { request } = event
+  if (request.method !== 'GET') return
 
-  // Network-first for page navigations with safe offline fallback page
-  if (event.request.mode === 'navigate') {
+  const url = new URL(request.url)
+  if (url.origin !== self.location.origin) return
+
+  // Cache-first for immutable hashed Next.js JS/CSS chunks & static brand icons
+  if (
+    url.pathname.startsWith('/_next/static/') ||
+    url.pathname.startsWith('/icons/') ||
+    url.pathname === '/logo.png'
+  ) {
     event.respondWith(
-      fetch(event.request).catch(async () => {
-        const cached = await caches.match('/offline.html')
-        return cached || Response.error()
+      caches.open(STATIC_CACHE).then(async (cache) => {
+        const hit = await cache.match(request)
+        if (hit) return hit
+        const res = await fetch(request)
+        if (res.ok) cache.put(request, res.clone())
+        return res
       })
     )
     return
   }
 
-  // Only serve the cached offline icon when offline
-  if (event.request.url.endsWith('/icons/icon-192.png')) {
+  // Network-first for page navigations with safe offline fallback
+  if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(event.request).catch(() => caches.match('/icons/icon-192.png'))
+      fetch(request).catch(async () => {
+        const cached = await caches.match('/offline.html')
+        return cached || Response.error()
+      })
     )
   }
 })

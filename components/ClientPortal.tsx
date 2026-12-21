@@ -1,5 +1,7 @@
 'use client'
+import dynamic from 'next/dynamic'
 import { useActionState, useEffect, useMemo, useState } from 'react'
+import { clearDashCache } from '../lib/dash-cache'
 import {
   clientApproveMilestone,
   logout,
@@ -10,10 +12,13 @@ import {
 } from '../app/actions'
 import { daysBetween, formatDate, formatDateTime, formatINR } from '../lib/format'
 import BrandLogo from './BrandLogo'
-import ClientBannerSlider from './ClientBannerSlider'
 import NavIcon from './NavIcon'
 import TimeGreeting from './TimeGreeting'
 import ViewButton from './ViewButton'
+
+const ClientBannerSlider = dynamic(() => import('./ClientBannerSlider'), {
+  loading: () => <div className="skeleton skeleton-banner" />,
+})
 import {
   ClientContractsTab,
   ClientFileUploadBox,
@@ -438,7 +443,7 @@ export default function ClientPortal({
                 <span className="avatar-sm avatar-fallback">{initials}</span>
               )}
             </button>
-            <form action={logout}>
+            <form action={logout} onSubmit={() => clearDashCache()}>
               <button className="ghost sm">Sign out</button>
             </form>
           </div>

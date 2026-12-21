@@ -4,6 +4,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { logout } from '../app/actions'
 import { roleLabel, type AppRole } from '../lib/roles'
+import { clearDashCache } from '../lib/dash-cache'
 import type { SearchHit } from '../app/api/search/route'
 import BrandLogo from './BrandLogo'
 import NavIcon, { type NavIconName } from './NavIcon'
@@ -314,7 +315,7 @@ export default function AdminShell({
             >
               <span className="avatar-sm avatar-fallback">{initials}</span>
             </button>
-            <form action={logout}>
+            <form action={logout} onSubmit={() => clearDashCache()}>
               <button className="ghost sm header-signout">Sign out</button>
             </form>
           </div>
